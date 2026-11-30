@@ -1,0 +1,114 @@
+---
+- name: "{{ app.name }} | client secret available"
+  ansible.builtin.assert:
+    that:
+      - kc_client_secrets[app.name] is defined
+      - kc_client_secrets[app.name] | length > 0
+    fail_msg: "No client secret for {{ app.name }} - run the keycloak client tasks first."
+    quiet: true
+
+# Replace @@tokens@@ anywhere in app.oidc (settings, test body, ...) in one pass.
+- name: "{{ app.name }} | render OIDC spec"
+  ansible.builtin.set_fact:
+    _oidc: "{{ _oidc_json if _oidc_json is mapping else (_oidc_json | from_json) }}"
+    _oidc_drift: []
+    _oidc_password: "{{ creds_store[app.oidc.api.password_key] }}"
+  vars:
+    _issuer: "{{ keycloak_public_url }}/realms/{{ kc_app_realm }}"
+    _tokens:
+      client_id: "{{ app.name }}"
+      client_secret: "{{ kc_client_secrets[app.name] }}"
+      issuer: "{{ _issuer }}"
+      auth_url: "{{ _issuer }}/protocol/openid-connect/auth"
+      token_url: "{{ _issuer }}/protocol/openid-connect/token"
+      userinfo_url: "{{ _issuer }}/protocol/openid-connect/userinfo"
+      jwks_url: "{{ _issuer }}/protocol/openid-connect/certs"
+      logout_url: "{{ _issuer }}/protocol/openid-connect/logout"
+      admin_group: "{{ app.admin_group | default(app.groups | select('match', '.*-admins$') | first) }}"
+      app_url: "{{ app.oidc.api.base_url }}"
+    _oidc_json: >-
+      {%- set ns = namespace(s=app.oidc | to_json) -%}
+      {%- for k, v in _tokens.items() -%}
+      {%- set ns.s = ns.s | replace('@@' ~ k ~ '@@', (v | string | to_json)[1:-1]) -%}
+      {%- endfor -%}
+      {{ ns.s }}
+  no_log: true
+
+- name: "{{ app.name }} | current configuration"
+  ansible.builtin.uri:
+    url: "{{ _oidc.api.base_url }}{{ _oidc.api.config_path }}"
+    method: GET
+    user: "{{ _oidc.api.user }}"
+    password: "{{ _oidc_password }}"
+    force_basic_auth: true
+    validate_certs: "{{ app.oidc.api.validate_certs | default(oidc_validate_certs) }}"
+    return_content: true
+  register: _oidc_current
+  no_log: true
+
+- name: "{{ app.name }} | collect drifted keys"
+  ansible.builtin.set_fact:
+    _oidc_drift: "{{ _oidc_drift + [item.key] }}"
+  loop: "{{ _oidc.settings | dict2items | rejectattr('key', 'in', _oidc.compare_exclude | default([])) | list }}"
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    _root: "{{ _oidc_current.json[_oidc.api.body_root] if _oidc.api.body_root is defined else _oidc_current.json }}"
+    _raw: "{{ _root[item.key] | default(None) }}"
+    _cur: "{{ (_raw[_oidc.api.value_key] | default(None)) if (_oidc.api.value_key is defined and _raw is mapping) else _raw }}"
+  when: _cur != item.value
+
+- name: "{{ app.name }} | preflight check"
+  ansible.builtin.uri:
+    url: "{{ _oidc.api.base_url }}{{ _oidc.preflight.path }}"
+    method: GET
+    user: "{{ _oidc.api.user }}"
+    password: "{{ _oidc_password }}"
+    force_basic_auth: true
+    validate_certs: "{{ app.oidc.api.validate_certs | default(oidc_validate_certs) }}"
+    return_content: true
+  register: _oidc_preflight
+  when:
+    - _oidc.preflight is defined
+    - _oidc.preflight.when_drift_key is not defined or _oidc.preflight.when_drift_key in _oidc_drift
+  no_log: true
+
+- name: "{{ app.name }} | stop if preflight finds blockers"
+  ansible.builtin.fail:
+    msg: "{{ app.name }}: {{ _oidc.preflight.fail_msg }} ({{ _blockers | join(', ') }})"
+  vars:
+    _blockers: >-
+      {{ _oidc_preflight.json | map(attribute=_oidc.preflight.field)
+         | reject('in', _oidc.preflight.allowed | default([])) | list }}
+  when:
+    - _oidc_preflight is not skipped
+    - _blockers | length > 0
+
+- name: "{{ app.name }} | apply OIDC configuration"
+  ansible.builtin.uri:
+    url: "{{ _oidc.api.base_url }}{{ _oidc.api.config_path }}"
+    method: "{{ _oidc.api.update_method | default('PUT') }}"
+    user: "{{ _oidc.api.user }}"
+    password: "{{ _oidc_password }}"
+    force_basic_auth: true
+    validate_certs: "{{ app.oidc.api.validate_certs | default(oidc_validate_certs) }}"
+    body_format: json
+    body: "{{ {_oidc.api.body_root: _oidc.settings} if _oidc.api.body_root is defined else _oidc.settings }}"
+    status_code: [200, 204]
+  when: (_oidc_drift | length > 0) or (oidc_force | default(false) | bool)
+  changed_when: true
+  no_log: true
+
+- name: "{{ app.name }} | test OIDC"
+  ansible.builtin.uri:
+    url: "{{ _oidc.api.base_url }}{{ _oidc.test.path }}"
+    method: "{{ _oidc.test.method | default('GET') }}"
+    user: "{{ _oidc.api.user }}"
+    password: "{{ _oidc_password }}"
+    force_basic_auth: true
+    validate_certs: "{{ app.oidc.api.validate_certs | default(oidc_validate_certs) }}"
+    body_format: json
+    body: "{{ _oidc.test.body | default(omit) }}"
+    status_code: 200
+  when: _oidc.test is defined
+  no_log: true

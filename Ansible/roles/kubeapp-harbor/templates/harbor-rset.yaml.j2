@@ -78,6 +78,7 @@ spec:
         values:
           logLevel: error
           externalURL: https://harbor.{{ domain_tld }}
+          caBundleSecretName: evocloud-ca
           expose:
             type: route # Type route enables Gateway API
             route:

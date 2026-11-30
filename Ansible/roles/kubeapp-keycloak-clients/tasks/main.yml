@@ -1,0 +1,13 @@
+---
+# 1. Create evocloud-ca secret??
+
+- name: OIDC | configure keycloak
+  ansible.builtin.import_tasks: keycloak_config.yml
+
+
+- name: OIDC | configure applications
+  ansible.builtin.include_tasks: app_oidc.yml
+  loop: "{{ app_list | selectattr('oidc', 'defined') | list }}"
+  loop_control:
+    loop_var: app
+    label: "{{ app.name }}"

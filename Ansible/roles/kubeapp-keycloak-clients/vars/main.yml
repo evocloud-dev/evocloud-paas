@@ -1,0 +1,48 @@
+---
+domain_tld: ""
+keycloak_url: "https://sso.evocloud.vince/auth"
+keycloak_public_url: "https://sso.{{ domain_tld }}/auth"
+kc_app_realm: "EvoCloud"
+keycloak_admin_realm: "master"
+oidc_provider_name: "Keycloak"
+oidc_validate_certs: true
+
+app_list:
+  - name: harbor
+    kc_client_redirect: /c/oidc/callback
+    groups: [harbor-admins, harbor-devs]
+    admin_group: harbor-admins
+    oidc:
+      api:
+        base_url: "https://harbor.{{ domain_tld }}"
+        user: admin
+        password_key: harbor_admin_passwd
+        config_path: /api/v2.0/configurations
+        update_method: PUT
+        value_key: value              # Harbor returns {"key": {"value": ...}}
+      compare_exclude: [oidc_client_secret]   # never returned by the API
+      settings:
+        auth_mode: oidc_auth
+        oidc_name: Keycloak
+        oidc_endpoint: "@@issuer@@"
+        oidc_client_id: "@@client_id@@"
+        oidc_client_secret: "@@client_secret@@"
+        oidc_groups_claim: groups
+        oidc_admin_group: "@@admin_group@@"
+        oidc_scope: openid,profile,email,offline_access
+        oidc_user_claim: preferred_username
+        oidc_verify_cert: true
+        oidc_auto_onboard: true
+      preflight:                      # optional
+        when_drift_key: auth_mode     # only run if this key is about to change
+        path: /api/v2.0/users?page=1&page_size=100
+        field: username
+        allowed: [admin]
+        fail_msg: "Delete local users besides admin before switching to OIDC"
+      test:                           # optional
+        path: /api/v2.0/system/oidc/ping
+        method: POST
+        body: { url: "@@issuer@@", verify_cert: true }
+
+
+

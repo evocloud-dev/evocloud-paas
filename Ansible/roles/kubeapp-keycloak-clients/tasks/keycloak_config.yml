@@ -1,0 +1,115 @@
+---
+# Create an evocloud realm
+- name: Keycloak | Create or update realm
+  community.general.keycloak_realm:
+    auth_keycloak_url: "{{ keycloak_url }}"
+    auth_realm: "{{ keycloak_admin_realm }}"
+    auth_username: admin
+    auth_password: "{{ creds_store.kc_bootstrap_passwd }}"
+    id: "{{ kc_app_realm }}"
+    realm: "{{ kc_app_realm  }}"
+    enabled: true
+    state: present
+  no_log: true
+
+# Keycloak Groups
+- name: Keycloak | create groups
+  community.general.keycloak_group:
+    auth_keycloak_url: "{{ keycloak_url }}"
+    auth_realm: "{{ keycloak_admin_realm }}"
+    auth_username: admin
+    auth_password: "{{ creds_store.kc_bootstrap_passwd }}"
+    realm: "{{ kc_app_realm }}"
+    name: "{{ item }}"
+    state: present
+  loop: "{{ app_list | map(attribute='groups', default=[]) | flatten | unique }}"
+  no_log: true
+
+# Loop over list of apps and create them in the evocloud realm
+- name: Keycloak | create client {{ item.name }}
+  community.general.keycloak_client:
+    auth_keycloak_url: "{{ keycloak_url }}"
+    auth_realm: "{{ keycloak_admin_realm }}"
+    auth_username: admin
+    auth_password: "{{ creds_store.kc_bootstrap_passwd }}"
+    realm: "{{ kc_app_realm }}"
+    client_id: "{{ item.name }}"
+    name: "{{ item.name }}"
+    protocol: openid-connect
+    enabled: true
+    public_client: false
+    client_authenticator_type: client-secret
+    standard_flow_enabled: true
+    implicit_flow_enabled: false
+    direct_access_grants_enabled: false
+    service_accounts_enabled: false
+    redirect_uris:
+      - "{{ app_url }}{{ item.kc_client_redirect }}"
+    web_origins:
+      - "{{ app_url }}"
+    protocol_mappers:
+      - name: groups
+        protocol: openid-connect
+        protocolMapper: oidc-group-membership-mapper
+        config:
+          claim.name: groups
+          full.path: "false"
+          id.token.claim: "true"
+          access.token.claim: "true"
+          userinfo.token.claim: "true"
+    state: present
+  vars:
+    app_url: "https://{{ item.name }}.{{ domain_tld }}"
+  loop: "{{ app_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+# Sets the client scopes for the client
+- name: Keycloak | {{ item.name }} client scopes
+  community.general.keycloak_clientscope_type:
+    auth_keycloak_url: "{{ keycloak_url }}"
+    auth_realm: "{{ keycloak_admin_realm }}"
+    auth_username: admin
+    auth_password: "{{ creds_store.kc_bootstrap_passwd }}"
+    realm: "{{ kc_app_realm }}"
+    client_id: "{{ item.name }}"
+    default_clientscopes:
+      - profile
+      - email
+      - roles
+      - web-origins
+      - basic        # Keycloak 25+; remove if your version has no 'basic' scope
+    optional_clientscopes:
+      - offline_access
+  loop: "{{ app_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Keycloak | read client secrets
+  community.general.keycloak_clientsecret_info:
+    auth_keycloak_url: "{{ keycloak_url }}"
+    auth_realm: "{{ keycloak_admin_realm }}"
+    auth_username: admin
+    auth_password: "{{ creds_store.kc_bootstrap_passwd }}"
+    realm: "{{ kc_app_realm }}"
+    client_id: "{{ item.name }}"
+  register: kc_secrets
+  loop: "{{ app_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+
+- name: Keycloak | build client secret map
+  ansible.builtin.set_fact:
+    kc_client_secrets: >-
+      {{ dict(kc_secrets.results | map(attribute='item.name')
+              | zip(kc_secrets.results | map(attribute='clientsecret_info.value'))) }}
+  no_log: true
+
+- name: Print client secrets
+  ansible.builtin.debug:
+    msg: "{{ item.name }}: {{ kc_client_secrets[item.name] }}"
+  loop: "{{ app_list }}"
+  loop_control:
+    label: "{{ item.name }}"
