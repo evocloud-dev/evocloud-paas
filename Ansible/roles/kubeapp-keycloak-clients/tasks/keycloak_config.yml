@@ -47,6 +47,8 @@
       - "{{ app_url }}{{ item.kc_client_redirect }}"
     web_origins:
       - "{{ app_url }}"
+    attributes:
+      post.logout.redirect.uris: "{{ app_url }}/*"
     protocol_mappers:
       - name: groups
         protocol: openid-connect

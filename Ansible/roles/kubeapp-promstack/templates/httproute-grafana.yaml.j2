@@ -14,9 +14,9 @@ spec:
       group: gateway.networking.k8s.io
       kind: Gateway
       namespace: evocloud-ns
-      sectionName: http-monitoring
+      sectionName: http-grafana
   hostnames:
-    - monitoring.{{ domain_tld }}
+    - grafana.{{ domain_tld }}
   rules:
     - filters:
         - type: RequestRedirect
@@ -44,9 +44,9 @@ spec:
       group: gateway.networking.k8s.io
       kind: Gateway
       namespace: evocloud-ns
-      sectionName: https-monitoring
+      sectionName: https-grafana
   hostnames:
-    - monitoring.{{ domain_tld }}
+    - grafana.{{ domain_tld }}
   rules:
     - backendRefs:
         - name: kube-promstack-operator-grafana

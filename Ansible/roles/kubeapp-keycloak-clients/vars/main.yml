@@ -29,7 +29,7 @@ app_list:
         oidc_client_secret: "@@client_secret@@"
         oidc_groups_claim: groups
         oidc_admin_group: "@@admin_group@@"
-        oidc_scope: openid,profile,email,offline_access
+        oidc_scope: openid,profile,email
         oidc_user_claim: preferred_username
         oidc_verify_cert: true
         oidc_auto_onboard: true
@@ -44,5 +44,39 @@ app_list:
         method: POST
         body: { url: "@@issuer@@", verify_cert: true }
 
+  - name: grafana
+    kc_client_redirect: /login/generic_oauth
+    groups: [grafana-admins, grafana-editors, grafana-viewers]
+    admin_group: grafana-admins
+    oidc:
+      api:
+        base_url: "https://grafana.{{ domain_tld }}"
+        user: admin
+        password_key: grafana_admin_passwd     # key in creds_store
+        config_path: /api/v1/sso-settings/generic_oauth
+        update_method: PUT
+        body_root: settings                     # Grafana wraps everything in {"settings": {...}}
+      compare_exclude: [clientSecret]           # masked in GET responses
+      settings:
+        enabled: true
+        name: Keycloak
+        clientId: "@@client_id@@"
+        clientSecret: "@@client_secret@@"
+        authUrl: "@@auth_url@@"
+        tokenUrl: "@@token_url@@"
+        apiUrl: "@@userinfo_url@@"
+        signoutRedirectUrl: "@@logout_url@@?client_id=@@client_id@@&post_logout_redirect_uri=@@app_url@@/login"
+        scopes: openid,profile,email
+        usePkce: true
+        allowSignUp: true
+        autoLogin: false
+        loginAttributePath: preferred_username
+        emailAttributePath: email
+        nameAttributePath: name
+        roleAttributePath: >-
+          contains(groups[*], '@@admin_group@@') && 'Admin' ||
+          contains(groups[*], 'grafana-editors') && 'Editor' || 'Viewer'
+        roleAttributeStrict: false
+        tlsClientCa: /etc/grafana/ca/ca.crt
 
 

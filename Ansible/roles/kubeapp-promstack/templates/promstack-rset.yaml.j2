@@ -64,9 +64,17 @@ spec:
           mode: enabled
         values:
           grafana:
-            enabled: false
+            enabled: true
             forceDeployDashboards: true
             adminPassword: prom-operator
+            grafana.ini:
+              server:
+                root_url: https://grafana.evocloud.vince
+            extraConfigmapMounts:
+              - name: evoidp-ca
+                configMap: evoidp-ca
+                mountPath: /etc/grafana/ca
+                readOnly: true
           nodeExporter:
             enabled: true
             resources:

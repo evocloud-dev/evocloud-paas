@@ -134,7 +134,9 @@ spec:
             - "/opt/keycloak/bin/kc.sh"
             - "start"
             - "--http-port=8080"
-            - "--hostname-strict=false"
+            - "--hostname=https://sso.{{ domain_tld }}/auth"
+            - "--proxy-headers=xforwarded"
+            - "--http-enabled=true"
           extraEnv: |
             - name: JAVA_OPTS_APPEND
               value: >-
