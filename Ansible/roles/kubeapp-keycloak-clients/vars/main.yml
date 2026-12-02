@@ -1,11 +1,13 @@
 ---
 domain_tld: ""
-keycloak_url: "https://sso.evocloud.vince/auth"
-keycloak_public_url: "https://sso.{{ domain_tld }}/auth"
 kc_app_realm: "EvoCloud"
 keycloak_admin_realm: "master"
+keycloak_public_url: "https://sso.{{ domain_tld }}/auth"
+keycloak_url: "https://sso.evocloud.vince/auth"
+kubeconfig: '/home/{{ cloud_user }}/kubeconfig/kubeconfig-{{ kube_cluster_name }}.yaml'
 oidc_provider_name: "Keycloak"
 oidc_validate_certs: true
+
 
 app_list:
   - name: harbor
@@ -79,4 +81,23 @@ app_list:
         roleAttributeStrict: false
         tlsClientCa: /etc/grafana/ca/ca.crt
 
+  - name: headlamp
+    host: paas                              # served at paas.evocloud.vince
+    kc_client_redirect: /oidc-callback
+    groups: [headlamp-admins, headlamp-viewers]
+    admin_group: headlamp-admins
+    oidc:
+      secret:
+        namespace: kube-system
+        name: headlamp-oidc
+        data:
+          OIDC_CLIENT_ID: "@@client_id@@"
+          OIDC_CLIENT_SECRET: "@@client_secret@@"
+          OIDC_ISSUER_URL: "@@issuer@@"
+          OIDC_SCOPES: "openid,profile,email"
+          OIDC_CALLBACK_URL: "@@app_url@@/oidc-callback"
+      restart:
+        kind: deployment
+        namespace: kube-system
+        name: headlamp
 

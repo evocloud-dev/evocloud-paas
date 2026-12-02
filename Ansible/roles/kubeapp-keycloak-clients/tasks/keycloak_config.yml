@@ -61,7 +61,7 @@
           userinfo.token.claim: "true"
     state: present
   vars:
-    app_url: "https://{{ item.name }}.{{ domain_tld }}"
+    app_url: "https://{{ item.host | default(item.name) }}.{{ domain_tld }}"
   loop: "{{ app_list }}"
   loop_control:
     label: "{{ item.name }}"
@@ -81,7 +81,7 @@
       - email
       - roles
       - web-origins
-      - basic        # Keycloak 25+; remove if your version has no 'basic' scope
+      - basic
     optional_clientscopes:
       - offline_access
   loop: "{{ app_list }}"

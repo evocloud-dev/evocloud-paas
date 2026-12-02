@@ -43,6 +43,16 @@ spec:
       enabled: false
     config:
       pluginsDir: /build/plugins
+      oidc:
+        secret:
+          create: false
+        externalSecret:
+          enabled: true
+          name: headlamp-oidc
+          hasScopes: true
+        callbackURL: https://paas.evocloud.vince/oidc-callback
+        autoLogin: true
+        useAccessToken: false
     initContainers:
       - command:
           - /bin/sh
@@ -67,7 +77,28 @@ spec:
     volumeMounts:
       - mountPath: /build/plugins
         name: headlamp-plugins
+      - mountPath: /etc/ssl/certs/evoidp-ca.crt
+        name: evoidp-ca
+        subPath: ca.crt
+        readOnly: true
     volumes:
       - name: headlamp-plugins
         persistentVolumeClaim:
           claimName: headlamp
+      - name: evoidp-ca
+        configMap:
+          name: evoidp-ca
+    env:
+      - name: SSL_CERT_FILE
+        value: /etc/ssl/certs/evoidp-ca.crt
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: headlamp
+            patch: |
+              - op: replace
+                path: /spec/strategy
+                value:
+                  type: Recreate
