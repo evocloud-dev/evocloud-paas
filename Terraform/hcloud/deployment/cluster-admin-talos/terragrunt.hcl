@@ -4,14 +4,22 @@
 #--------------------------------------------------
 inputs = {
   vpc_id                       = dependency.network-vpc.outputs.vpc_id
-  admin_subnet_id            = dependency.network-subnet.outputs.admin_subnet_id
+  admin_subnet_id              = dependency.network-subnet.outputs.admin_subnet_id
   idam_server_ip               = dependency.server-admin-idam.outputs.private_ip
   idam_replica_ip              = dependency.server-admin-idam_replica.outputs.private_ip
   cluster_name                 = "evo-cluster-mgr"
-  talos_version                = "v1.14.0"
+  #Talos version needs to be pinned until
+  #We convert to the new Talos pardigm
+  #talos_version               = "v1.14.6"
+  talos_version                = "v1.13"
   kubernetes_version           = "v1.37.1"
   taloslb_revision             = "0.1.0"
   cluster_post_config_revision = "0.1.0"
+
+  #Don't like that this is hard coded here
+  oidc_issuer_url    = "https://sso.evocloud.vince/auth/realms/EvoCloud"
+  oidc_audiences     = ["headlamp"]
+  oidc_issuer_ca_pem = file("/etc/ipa/ca.crt")
 }
 
 #--------------------------------------------------

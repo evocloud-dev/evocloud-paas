@@ -796,6 +796,7 @@ data "talos_machine_configuration" "talos_controlplane" {
     }),
     local.talos_containerd_config,
     local.trusted_roots_patch,
+    local.apiserver_oidc_patch,
   ]
 }
 
