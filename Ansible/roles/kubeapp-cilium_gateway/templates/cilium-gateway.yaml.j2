@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -91,8 +92,8 @@ spec:
       allowedRoutes:
         namespaces:
           from: All
-    - name: https-altertmanager
-      hostname: altertmanager.{{ domain_tld }}
+    - name: https-alertmanager
+      hostname: alertmanager.{{ domain_tld }}
       port: 443
       protocol: HTTPS
       allowedRoutes:
@@ -101,7 +102,7 @@ spec:
       tls:
         mode: Terminate #Passthrough mode is not supported yet.
         certificateRefs:
-          - name: https-altertmanager-tls
+          - name: https-alertmanager-tls
             kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
             namespace: evocloud-ns
     ###############################################
@@ -243,5 +244,220 @@ spec:
         mode: Terminate #Passthrough mode is not supported yet.
         certificateRefs:
           - name: https-rook-tls
+            kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
+            namespace: evocloud-ns
+    ###############################################
+    #EvoCloud Dapr Dashboard Endpoint
+    ###############################################
+    - name: http-dapr
+      hostname: dapr.{{ domain_tld }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-dapr
+      hostname: dapr.{{ domain_tld }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate #Passthrough mode is not supported yet.
+        certificateRefs:
+          - name: https-dapr-tls
+            kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
+            namespace: evocloud-ns
+
+    ###############################################
+    #EvoCloud Renovate Endpoint
+    ###############################################
+    - name: http-renovate
+      hostname: renovate.{{ domain_tld }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-renovate
+      hostname: renovate.{{ domain_tld }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate #Passthrough mode is not supported yet.
+        certificateRefs:
+          - name: https-renovate-tls
+            kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
+            namespace: evocloud-ns
+
+    ###############################################
+    #EvoCloud Vault Cluster Endpoint
+    ###############################################
+    - name: http-vault
+      hostname: vault.{{ domain_tld }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-vault
+      hostname: vault.{{ domain_tld }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate #Passthrough mode is not supported yet.
+        certificateRefs:
+          - name: https-vault-tls
+            kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
+            namespace: evocloud-ns
+
+    ###############################################
+    #EvoCloud Goldilocks UI Endpoint
+    ###############################################
+    - name: http-goldilocks
+      hostname: goldilocks.{{ domain_tld }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-goldilocks
+      hostname: goldilocks.{{ domain_tld }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate #Passthrough mode is not supported yet.
+        certificateRefs:
+          - name: https-goldilocks-tls
+            kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
+            namespace: evocloud-ns
+
+    ###############################################
+    #EvoCloud Kubevela UI Endpoint
+    ###############################################
+    - name: http-velaux
+      hostname: selfservice.{{ domain_tld }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-velaux
+      hostname: selfservice.{{ domain_tld }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate #Passthrough mode is not supported yet.
+        certificateRefs:
+          - name: https-velaux-tls
+            kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
+            namespace: evocloud-ns
+
+    ###############################################
+    #EvoCloud Kafka UI Endpoint
+    ###############################################
+    - name: http-kafka
+      hostname: kafka.{{ domain_tld }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-kafka
+      hostname: kafka.{{ domain_tld }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate #Passthrough mode is not supported yet.
+        certificateRefs:
+          - name: https-kafka-tls
+            kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
+            namespace: evocloud-ns
+
+    ###############################################
+    #EvoCloud Falco UI Endpoint
+    ###############################################
+    - name: http-falco
+      hostname: falco.{{ domain_tld }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-falco
+      hostname: falco.{{ domain_tld }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate #Passthrough mode is not supported yet.
+        certificateRefs:
+          - name: https-falco-tls
+            kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
+            namespace: evocloud-ns
+
+    ###############################################
+    #EvoCloud OpenSearch UI Endpoint
+    ###############################################
+    - name: http-opensearch
+      hostname: opensearch.{{ domain_tld }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-opensearch
+      hostname: opensearch.{{ domain_tld }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate #Passthrough mode is not supported yet.
+        certificateRefs:
+          - name: https-opensearch-tls
+            kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
+            namespace: evocloud-ns
+
+    ###############################################
+    #EvoCloud ClickHouse UI Endpoint
+    ###############################################
+    - name: http-clickhouse
+      hostname: clickhouse.{{ domain_tld }}
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https-clickhouse
+      hostname: clickhouse.{{ domain_tld }}
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate #Passthrough mode is not supported yet.
+        certificateRefs:
+          - name: https-clickhouse-tls
             kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
             namespace: evocloud-ns

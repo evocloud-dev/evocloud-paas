@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #This playbook will deploy Descheduler Kubernetes Addon
 #References: https://github.com/kubernetes-sigs/descheduler

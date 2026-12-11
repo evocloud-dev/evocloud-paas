@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+#This playbook will deploy the OpenSearch Cluster
+#References:
+
+- ansible.builtin.debug:
+    msg: "########### STARTING ANSIBLE ROLE: kubeapp-opensearch_cluster ##############"
+
+- name: Creating directories for manifest files...
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ opensearch_cluster_dir }}"
+
+######################################################
+#Deploying OpenSearch Cluster Resources
+######################################################
+- name: Staging Kubernetes manifests...
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ opensearch_cluster_dir }}/{{ item }}"
+  loop:
+    - opensearch-cluster-rset.yaml
+    - opensearch-httproute.yaml
+
+- name: Deploying Kubernetes manifests...
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig }}"
+    state: present
+    src: "{{ item }}"
+  loop:
+    - "{{ opensearch_cluster_dir }}/opensearch-cluster-rset.yaml"
+    - "{{ opensearch_cluster_dir }}/opensearch-httproute.yaml"
+  register: opensearch_cluster_result
+  until: opensearch_cluster_result is succeeded
+  retries: 10
+  delay: 30

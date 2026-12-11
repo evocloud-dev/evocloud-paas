@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+#This playbook will deploy the OpenSearch Operator
+#References:
+
+- ansible.builtin.debug:
+    msg: "########### STARTING ANSIBLE ROLE: kubeapp-opensearch_operator ##############"
+
+- name: Creating directories for manifest files...
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ opensearch_operator_dir }}"
+
+######################################################
+#Deploying OpenSearch Operator Resources
+######################################################
+- name: Staging Kubernetes manifests...
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ opensearch_operator_dir }}/{{ item }}"
+  loop:
+    - opensearch-operator-rset.yaml
+
+- name: Deploying Kubernetes manifests...
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig }}"
+    state: present
+    src: "{{ item }}"
+  loop:
+    - "{{ opensearch_operator_dir }}/opensearch-operator-rset.yaml"
+  register: opensearch_deploy_result
+  until: opensearch_deploy_result is succeeded
+  retries: 10
+  delay: 30

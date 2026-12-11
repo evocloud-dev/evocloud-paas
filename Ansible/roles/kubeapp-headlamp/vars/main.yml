@@ -1,7 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 cloud_user: ""
 
 kube_cluster_name: ""
+
+domain_tld: ""
 
 kubeapp_name: 'headlamp'
 

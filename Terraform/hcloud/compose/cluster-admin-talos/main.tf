@@ -333,7 +333,7 @@ data "talos_machine_configuration" "talos_controlplane" {
           kubernetesTalosAPIAccess = {
             enabled = true
             allowedRoles = ["os:reader", "os:admin"]
-            allowedKubernetesNamespaces = ["kube-system"]
+            allowedKubernetesNamespaces = ["kube-system", "talos-operator"]
           }
         }
         systemDiskEncryption = {
@@ -412,8 +412,8 @@ data "talos_machine_configuration" "talos_controlplane" {
             name = "none"
           }
           dnsDomain = "cluster.local"
-          podSubnets = ["10.17.0.0/17"]
-          serviceSubnets = ["10.17.128.0/17"]
+          podSubnets = ["10.42.0.0/16"]
+          serviceSubnets = ["10.43.0.0/16"]
         }
         proxy = {
           disabled = true
@@ -440,7 +440,21 @@ data "talos_machine_configuration" "talos_controlplane" {
         inlineManifests = [
           {
             name     = "cilium-and-talos-ccm-deploy"
+            #https://docs.cilium.io/en/latest/installation/k8s-install-hetzner/
             #https://github.com/cilium/cilium/blob/v1.19.5/install/kubernetes/cilium/values.yaml
+            #https://isovalent.com/blog/post/cilium-netkit-a-new-container-networking-paradigm-for-the-ai-era/
+            # Cilium Netkit addition:
+            #                          --set routingMode=native \
+            #                          --set autoDirectNodeRoutes=true \
+            #                          --set directRoutingSkipUnreachable=true \
+            #                          --set ipv4NativeRoutingCIDR="10.42.0.0/16" \ #podSubnet CIDR
+            #                          --set bpf.datapathMode=netkit \
+            #                          --set bpf.masquerade=true \
+            #                          --set bpf.distributedLRU.enabled=true \
+            #                          --set bpf.mapDynamicSizeRatio=0.08 \
+            #                          --set bpfClockProbe=true \
+            #                          --set bandwidthManager.enabled=true \
+            #                          --set bandwidthManager.bbr=true \
             contents = <<-EOT
               ---
               apiVersion: rbac.authorization.k8s.io/v1
@@ -520,7 +534,7 @@ data "talos_machine_configuration" "talos_controlplane" {
                         - |
                           helm upgrade --install --namespace kube-system talos-cloud-controller-manager oci://ghcr.io/siderolabs/charts/talos-cloud-controller-manager -f https://raw.githubusercontent.com/evocloud-dev/evocloud-k8s-manifests/refs/heads/main/talos-ccm-gcp.yaml
                           helm upgrade --install cilium oci://quay.io/cilium/charts/cilium \
-                          --version 1.20.4 \
+                          --version 1.20.5 \
                           --namespace kube-system \
                           --set operator.replicas=2 \
                           --set k8sServiceHost=localhost \
@@ -614,7 +628,8 @@ data "talos_machine_configuration" "talos_controlplane" {
                           helm upgrade --install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
                             --namespace flux-system \
                             --create-namespace \
-                            --version 0.62.1 \
+                            --version 0.64.1 \
+                            --set web.networkPolicy.create=false \
                             --wait
                     restartPolicy: OnFailure
                     serviceAccount: flux-install
@@ -632,7 +647,7 @@ data "talos_machine_configuration" "talos_controlplane" {
                   fluxcd.controlplane.io/reconcileTimeout: "20m"
               spec:
                 distribution:
-                  version: "2.9.x"
+                  version: "2.10.x"
                   registry: "ghcr.io/fluxcd"
                   artifact: "oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests"
                 components:
@@ -696,7 +711,7 @@ data "talos_machine_configuration" "talos_controlplane" {
                         mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
                         operation: copy
                       ref:
-                        semver: "0.62.x"
+                        semver: "0.64.x"
                   - apiVersion: helm.toolkit.fluxcd.io/v2
                     kind: HelmRelease
                     metadata:
@@ -756,7 +771,7 @@ data "talos_machine_configuration" "talos_controlplane" {
                           sourceRef:
                             kind: HelmRepository
                             name: tofu-controller
-                          version: "0.16.*"
+                          version: "0.17.*"
                       interval: 30m
                       timeout: 15m0s
                       install:
@@ -895,8 +910,8 @@ data "talos_machine_configuration" "talos_worker" {
             name = "none"
           }
           dnsDomain = "cluster.local"
-          podSubnets = ["10.17.0.0/17"]
-          serviceSubnets = ["10.17.128.0/17"]
+          podSubnets = ["10.42.0.0/16"]
+          serviceSubnets = ["10.43.0.0/16"]
         }
       }
     }),

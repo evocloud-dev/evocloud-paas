@@ -1,8 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+---
 ############################################
 #DEPLOYING KUBEVELA SOLUTION
 ############################################
-
----
 # https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
@@ -25,6 +25,10 @@ spec:
       kind: Namespace
       metadata:
         name: vela-system
+        labels:
+          goldilocks.fairwinds.com/enabled: "true"
+
+    # Kubevela Core Repository
     - apiVersion: source.toolkit.fluxcd.io/v1
       kind: HelmRepository
       metadata:
@@ -33,6 +37,8 @@ spec:
       spec:
         interval: 12h
         url: https://kubevela.github.io/charts
+
+    # Kubevela Core Helmrelease
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
       metadata:

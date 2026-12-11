@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #This playbook will deploy Kubevela
 #References:
@@ -21,6 +22,7 @@
     dest: "{{ kubevela_kubeapp_dir }}/{{ item }}"
   loop:
     - kubevela-rset.yaml
+    - kubevela-httproute.yaml
 
 - name: Deploying Kubernetes manifests...
   kubernetes.core.k8s:
@@ -29,7 +31,14 @@
     src: "{{ item }}"
   loop:
     - "{{ kubevela_kubeapp_dir }}/kubevela-rset.yaml"
+    - "{{ kubevela_kubeapp_dir }}/kubevela-httproute.yaml"
   register: kubevela_deploy_result
   until: kubevela_deploy_result is succeeded
   retries: 10
   delay: 30
+
+- name: Enabling VelaUX addon...
+  ansible.builtin.command:
+    cmd: /usr/local/bin/vela addon enable velaux repo=ghcr.io/evocloud-dev
+  environment:
+    KUBECONFIG: "{{ kubeconfig }}"
