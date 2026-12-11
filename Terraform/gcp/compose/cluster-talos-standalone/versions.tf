@@ -18,12 +18,12 @@ terraform {
     #Timer
     time = {
       source = "hashicorp/time"
-      version = "0.14.1"
+      version = "0.14.2"
     }
     #HTTP CLIENT
     http = {
       source = "hashicorp/http"
-      version = "3.6.1"
+      version = "3.6.3"
     }
   }
 }
