@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #This playbook will deploy Goldilocks Resource Limit Recommender
 #References:
@@ -21,6 +22,7 @@
     dest: "{{ goldilocks_kubeapp_dir }}/{{ item }}"
   loop:
     - goldilocks-rset.yaml
+    - goldilocks-httproute.yaml
 
 - name: Deploying Kubernetes manifests...
   kubernetes.core.k8s:
@@ -29,6 +31,7 @@
     src: "{{ item }}"
   loop:
     - "{{ goldilocks_kubeapp_dir }}/goldilocks-rset.yaml"
+    - "{{ goldilocks_kubeapp_dir }}/goldilocks-httproute.yaml"
   register: goldilocks_deploy_result
   until: goldilocks_deploy_result is succeeded
   retries: 10

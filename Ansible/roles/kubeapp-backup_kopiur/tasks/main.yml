@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #This playbook will deploy Kopiur Cluster Backup Controller
 #References: https://kopiur.home-operations.com/install/

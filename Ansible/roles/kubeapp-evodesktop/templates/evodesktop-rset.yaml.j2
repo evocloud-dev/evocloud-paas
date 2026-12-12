@@ -1,7 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+---
 ############################################
 #DEPLOYING EVODESKTOP
 ############################################
 # Reference: https://github.com/abcdesktopio/helm/tree/dev/charts/abcdesktop
+# Graphical Desktop (ghcr.io/abcdesktopio/oc.user.ubuntu.sudo.24.04:4.5): https://github.com/abcdesktopio/oc.user/tree/4.5
 
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
@@ -41,7 +44,7 @@ spec:
           mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
           operation: copy
         ref:
-          semver: "4.4.*"
+          semver: "4.5.*"
 
     #Deploy Helm Release
     - apiVersion: helm.toolkit.fluxcd.io/v2
@@ -65,55 +68,163 @@ spec:
             retries: 2
         driftDetection:
           mode: enabled
+        #https://github.com/abcdesktopio/helm/blob/dev/charts/abcdesktop/values.yaml
         values:
+          #Console parameters
           console:
             image: ghcr.io/abcdesktopio/console
-            tag: 4.4
+            tag: 4.5
             replicaCount: 1
+            automountServiceAccountToken: false
+            resources:
+              limits:
+                cpu: 0.5
+                memory: 128Mi
+              requests:
+                cpu: 0.1
+                memory: 16Mi
+
+          #Memcached parameters
           memcached:
             image: ghcr.io/abcdesktopio/oc.memcached
-            tag: 4.4
+            tag: 4.5
             replicaCount: 1
+            automountServiceAccountToken: false
+            resources:
+              limits:
+                cpu: 0.2
+                memory: 64Mi
+              requests:
+                cpu: 0.1
+                memory: 16Mi
+
+          #Mongo parameters
           mongo:
             enabled: true
             keysgenerator:
               image: ghcr.io/abcdesktopio/keysgenerator
-              tag: 4.4
+              tag: 4.5
               mongodkeylength: 756
             image:
               repository: ghcr.io/abcdesktopio/mongo
-              tag: "safe8.0"
+              tag: "safe8.2"
               pullPolicy: Always
               replicaCount: 1
+              automountServiceAccountToken: false
+              resources:
+                limits:
+                  cpu: 2
+                  memory: 4Gi
+                requests:
+                  cpu: 100m
+                  memory: 128M
               persistence:
                 enabled: true
+                storageClass: ""
+                size: 8Gi
+                mountPath: /data/db
+
+          #WebModule parameters
           website:
-            image: ghcr.io/abcdesktopio/oc.nginx
-            tag: 4.4
+            image: ghcr.io/evocloud-dev/oci/evodesktop
+            tag: 4.5
             replicaCount: 1
+            automountServiceAccountToken: false
+            resources:
+              limits:
+                cpu: 0.5
+                memory: 128Mi
+              requests:
+                cpu: 0.1
+                memory: 8Mi
+            autoscaling:
+              enabled: false
+              minReplicas: 1
+              maxReplicas: 100
+              targetCPUUtilizationPercentage: 80
+              #targetMemoryUtilizationPercentage: 80
+
+          #OpenLdap parameters
           openldap:
             enabled: true
-            image: ghcr.io/abcdesktopio/docker-test-openldap
-            tag: 4.4
+            image: ghcr.io/abcdesktopio/kube-test-openldap
+            tag: 4.5
             replicaCount: 1
+            automountServiceAccountToken: false
+            resources:
+              limits:
+                cpu: 0.5
+                memory: 2048Mi
+              requests:
+                cpu: 0.1
+                memory: 128Mi
+
+          #PyOS parameters
           pyos:
             image: ghcr.io/abcdesktopio/pyos
-            tag: 4.4.alpine_latest
+            tag: 4.5.alpine_latest
             replicaCount: 1
+            resources:
+              limits:
+                cpu: 1
+                memory: 2048Mi
+              requests:
+                cpu: 0.1
+                memory: 256Mi
+            #Experimental
+            autoscaling:
+              enabled: false
+              minReplicas: 1
+              maxReplicas: 100
+              targetCPUUtilizationPercentage: 80
+              #targetMemoryUtilizationPercentage: 80
+
+          #Router parameters
           router:
             image: ghcr.io/abcdesktopio/route
-            tag: 4.4
-            # nodePort: 30443  # or leave empty/null to disable
+            tag: 4.5
+            #nodePort: 30443  # or leave empty/null to disable
             replicaCount: 1
+            automountServiceAccountToken: false
+            resources:
+              limits:
+                cpu: 0.5
+                memory: 512Mi
+              requests:
+                cpu: 0.1
+                memory: 16Mi
+              #Experimental
+              autoscaling:
+                enabled: false
+                minReplicas: 1
+                maxReplicas: 100
+                targetCPUUtilizationPercentage: 80
+                #targetMemoryUtilizationPercentage: 80
+
+          #Speedtest parameters
           speedtest:
             image: ghcr.io/abcdesktopio/oc.speedtest
-            tag: 4.4
+            tag: 4.5
             replicaCount: 1
+            automountServiceAccountToken: false
+            resources:
+              limits:
+                cpu: 0.5
+                memory: 128Mi
+              requests:
+                cpu: 0.1
+                memory: 32Mi
+
+          #Keysgenerator parameters
           keysgenerator:
             image: ghcr.io/abcdesktopio/keysgenerator
-            tag: 4.4
+            tag: 4.5
+            jwtdesktoppayloadkeylength: 2048
+            jwtdesktopsigningkeylength: 2048
+            jwtusersigningkeylength: 2048
+
           versionConfigJson: |
             {
-                "ABCDESKTOP_VERSION": "4.4",
+                "ABCDESKTOP_VERSION": "4.5",
                 "ABCDESKTOP_APPLICATIONS_LIST_URL": "https://raw.githubusercontent.com/abcdesktopio/images/refs/heads/main/appLists/appList.5.0.json"
             }

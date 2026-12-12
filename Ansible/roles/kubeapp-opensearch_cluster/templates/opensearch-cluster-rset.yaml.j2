@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+############################################
+#DEPLOYING OpenSearch Cluster
+############################################
+
+#Reference: https://docs.opensearch.org/latest/install-and-configure/install-opensearch/operator/index/
+#           https://github.com/opensearch-project/opensearch-k8s-operator/blob/main/charts/opensearch-cluster/
+#           https://github.com/opensearch-project/opensearch-k8s-operator/blob/main/charts/opensearch-cluster/values.yaml
+#           https://edka.io/docs/apps/opensearch/
+
+#           helm repo add opensearch-operator https://opensearch-project.github.io/opensearch-k8s-operator/
+#           helm search repo opensearch-operator
+
+# https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: opensearch-cluster
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "20m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: FluxInstance
+      name: flux
+      namespace: flux-system
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: opensearch-operator
+      namespace: opensearch-operator
+      ready: true
+    #Requirement for storageclass
+    #Requirement for promstack
+
+  resources:
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: opensearch-cluster
+        labels:
+          pod-security.kubernetes.io/enforce: privileged
+          pod-security.kubernetes.io/audit: privileged
+          pod-security.kubernetes.io/warn: privileged
+          goldilocks.fairwinds.com/enabled: "true"
+
+    # OpenSearch OCI Repository
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: opensearch-cluster
+        namespace: flux-system
+      spec:
+        interval: 12h
+        url: oci://ghcr.io/evocloud-dev/charts/opensearch-cluster
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "3.3.*"
+
+    # OpenSearch Cluster Helmrelease
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: opensearch-cluster
+        namespace: opensearch-cluster
+      spec:
+        chartRef:
+          kind: OCIRepository
+          name: opensearch-cluster
+          namespace: flux-system
+        interval: 30m
+        timeout: 15m0s
+        install:
+          remediation:
+            retries: 3
+        upgrade:
+          remediation:
+            retries: 2
+        driftDetection:
+          mode: enabled
+        #https://github.com/opensearch-project/opensearch-k8s-operator/blob/main/charts/opensearch-cluster/values.yaml
+        values:
+          # cluster configuration
+          cluster:
+            # -- cluster name, by default release name is used
+            name: "opensearch-cluster"
+            # cluster general configuration
+            general:
+              monitoring:
+                # -- Enable cluster monitoring
+                enable: false
+
+            # cluster boostrap pod configuration
+            bootstrap:
+              # Support for affinity Rules - Prevents pods for being scheduled on same node
+              affinity:
+                podAntiAffinity:
+                  preferredDuringSchedulingIgnoredDuringExecution:
+                    - weight: 100
+                      podAffinityTerm:
+                        labelSelector:
+                          matchLabels:
+                            opensearch.org/opensearch-nodepool: masters
+                        topologyKey: kubernetes.io/hostname
+
+            # -- Opensearch nodes configuration
+            nodePools:
+              - component: masters
+                diskSize: "50Gi"
+                replicas: 3
+                roles:
+                  - "master"
+                  - "data"
+                resources:
+                  requests:
+                    memory: "1Gi"
+                    cpu: "500m"
+                  limits:
+                    memory: "2Gi"
+                    cpu: "1000m"
+                sidecarContainers:
+                  - name: metrics-collector
+                    image: prom/node-exporter:latest
+                    ports:
+                      - containerPort: 9100
+                        name: metrics
+                    resources:
+                      requests:
+                        memory: "32Mi"
+                        cpu: "50m"
+                      limits:
+                        memory: "64Mi"
+                        cpu: "100m"

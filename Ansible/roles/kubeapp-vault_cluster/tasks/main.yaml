@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+#This playbook will deploy Vault-Banks Cluster
+#References:
+
+- ansible.builtin.debug:
+    msg: "########### STARTING ANSIBLE ROLE: kubeapp-vault_banks_cluster ##############"
+
+- name: Creating directories for manifest files...
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ vault_cluster_dir }}"
+
+######################################################
+#Deploying Vault Banks Cluster Resources
+######################################################
+- name: Staging Kubernetes manifests...
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ vault_cluster_dir }}/{{ item }}"
+  loop:
+    - vault-banks-cluster.yaml
+    - vault-cluster-httproute.yaml
+
+- name: Deploying Kubernetes manifests...
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig }}"
+    state: present
+    src: "{{ item }}"
+  loop:
+    - "{{ vault_cluster_dir }}/vault-banks-cluster.yaml"
+    - "{{ vault_cluster_dir }}/vault-cluster-httproute.yaml"
+  register: vault_deploy_cluster_result
+  until: vault_deploy_cluster_result is succeeded
+  retries: 10
+  delay: 30

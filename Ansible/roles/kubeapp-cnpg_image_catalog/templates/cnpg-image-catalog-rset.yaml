@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 ############################################
 #DEPLOYING Cloudnative-PG Images Catalog
@@ -5,6 +6,8 @@
 #Reference: https://github.com/cloudnative-pg/artifacts/tree/main/image-catalogs
 #           https://github.com/cloudnative-pg/artifacts/blob/main/image-catalogs/catalog-minimal-trixie.yaml
 #           https://cloudnative-pg.io/docs/1.30/image_catalog
+
+# CNPG Extensions: https://cnpg-extensions.github.io/extensions/
 
 # https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
 apiVersion: fluxcd.controlplane.io/v1

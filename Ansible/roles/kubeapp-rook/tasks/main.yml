@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #This playbook will deploy Rook Storage Cluster
 #References:
@@ -21,6 +22,7 @@
     dest: "{{ kubeapp_dir }}/rook/{{ item }}"
   loop:
     - rook-rset.yaml
+    - rook-httproute.yaml
 
 - name: Deploying Kubernetes manifests...
   kubernetes.core.k8s:
@@ -29,6 +31,7 @@
     src: "{{ item }}"
   loop:
     - "{{ kubeapp_dir }}/rook/rook-rset.yaml"
+    - "{{ kubeapp_dir }}/rook/rook-httproute.yaml"
   register: rook_deploy_result
   until: rook_deploy_result is succeeded
   retries: 4

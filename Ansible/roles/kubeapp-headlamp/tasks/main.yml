@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #This playbook will deploy Headlamp UI
 #References:
@@ -21,6 +22,7 @@
     dest: "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ item }}"
   loop:
     - '{{ kubeapp_name }}-rset.yaml'
+    - '{{ kubeapp_name }}-httproute.yaml'
 
 - name: Deploying Kubernetes manifests...
   kubernetes.core.k8s:
@@ -29,6 +31,7 @@
     src: "{{ item }}"
   loop:
     - "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ kubeapp_name }}-rset.yaml"
+    - "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ kubeapp_name }}-httproute.yaml"
   register: headlamp_deploy_result
   until: headlamp_deploy_result is succeeded
   retries: 4

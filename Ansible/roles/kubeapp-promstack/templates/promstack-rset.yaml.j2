@@ -1,8 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+---
 ###################################################
 #DEPLOYING KUBE-PROMETHEUS-STACK SOLUTION
 ###################################################
-
----
 # https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
@@ -27,6 +27,7 @@ spec:
       metadata:
         name: monitoring
         labels:
+          goldilocks.fairwinds.com/enabled: "true"
           pod-security.kubernetes.io/enforce: privileged #Talos default PodSecurity configuration prevents execution of priviledged pods.
     - apiVersion: source.toolkit.fluxcd.io/v1
       kind: OCIRepository
@@ -40,7 +41,7 @@ spec:
           mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
           operation: copy
         ref:
-          semver: "87.x"
+          semver: "93.x"
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
       metadata:
@@ -64,18 +65,9 @@ spec:
           mode: enabled
         values:
           grafana:
-            enabled: false
-            forceDeployDashboards: true
             adminPassword: prom-operator
           nodeExporter:
             enabled: true
-            resources:
-              limits:
-                cpu: 25m
-                memory: 250Mi
-              requests:
-                cpu: 25m
-                memory: 250Mi
             operatingSystems:
               linux:
                 enabled: true
@@ -83,19 +75,3 @@ spec:
                 enabled: false
               darwin:
                 enabled: false
-          kube-state-metrics:
-            resources:
-              requests:
-                cpu: 25m
-                memory: 250Mi
-              limits:
-                cpu: 25m
-                memory: 250Mi
-          prometheus-node-exporter:
-            resources:
-              requests:
-                cpu: 25m
-                memory: 250Mi
-              limits:
-                cpu: 25m
-                memory: 250Mi

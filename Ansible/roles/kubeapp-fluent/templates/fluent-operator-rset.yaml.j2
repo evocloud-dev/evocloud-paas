@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+---
 ############################################
 #DEPLOYING Fluent Operator for managing FluentBit and Fluentd
 ############################################
@@ -28,6 +30,7 @@ spec:
       metadata:
         name: fluent-operator
         labels:
+          goldilocks.fairwinds.com/enabled: "true"
           pod-security.kubernetes.io/enforce: privileged #Falco must not set securityContext.privileged=true
 
     - apiVersion: source.toolkit.fluxcd.io/v1
@@ -77,6 +80,6 @@ spec:
             image:
               registry: ghcr.io
               repository: fluent/fluent-operator/fluent-bit
-              tag: "5.2.0"
+              tag: "5.2.0" #https://github.com/fluent/fluent-operator/pkgs/container/fluent-operator%2Ffluent-bit
             nodeSelector:
               kubernetes.io/os: linux

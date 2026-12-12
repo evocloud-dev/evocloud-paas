@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 ############################################
 #DEPLOYING Cloudnative-PG Operator
@@ -36,6 +37,7 @@ spec:
       metadata:
         name: cnpg-system
         labels:
+          goldilocks.fairwinds.com/enabled: "true"
           pod-security.kubernetes.io/enforce: restricted
           pod-security.kubernetes.io/audit: restricted
           pod-security.kubernetes.io/warn: restricted

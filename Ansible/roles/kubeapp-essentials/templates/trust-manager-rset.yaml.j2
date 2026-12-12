@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+#############################################
+#DEPLOYING CERT-MANAGER TRUST MANAGER
+#############################################
+#Reference: https://github.com/cert-manager/trust-manager
+#           https://github.com/cert-manager/trust-manager/blob/main/deploy/charts/trust-manager/values.yaml
+
+# https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: cert-manager-trust-manager
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "20m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: FluxInstance
+      name: flux
+      namespace: flux-system
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager
+      ready: true
+    # Add dependsOn Monitoring Stack
+
+  resources:
+    #https://github.com/fluxcd-community/flux2-schemas/blob/main/ocirepository-source-v1.json
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: cert-manager-trust-manager
+        namespace: flux-system
+      spec:
+        interval: 12h
+        url: oci://quay.io/jetstack/charts/trust-manager
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "0.26.*"
+
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: cert-manager-trust-manager
+        namespace: cert-manager
+      spec:
+        #serviceAccountName: certmanager-sa
+        chartRef:
+          kind: OCIRepository
+          name: cert-manager-trust-manager
+          namespace: flux-system
+        interval: 30m
+        timeout: 15m0s
+        install:
+          remediation:
+            retries: 3
+        upgrade:
+          remediation:
+            retries: 2
+        driftDetection:
+          mode: enabled
+        #https://github.com/cert-manager/trust-manager/blob/main/deploy/charts/trust-manager/values.yaml
+        values:
+          crds:
+            enabled: true
+
+# Create a default cluster scoped bundle certificate
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: evocloud-bundle-cert
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "20m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: FluxInstance
+      name: flux
+      namespace: flux-system
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager-trust-manager
+      namespace: cert-manager
+      ready: true
+  resources:
+    # Cluster scoped resource
+    - apiVersion: trust.cert-manager.io/v1alpha1
+      kind: Bundle
+      metadata:
+        name: evocloud-bundle-cert
+      spec:
+        sources:
+          # Include a bundle of publicly trusted certificates which can be
+          # used to validate most TLS certificates on the internet, such as
+          # those issued by Let's Encrypt, Google, Amazon and others.
+          # NB: Unless you pin the package providing these CAs, the default can change!
+          - useDefaultCAs: false
+          #A secret resource containing the needed CA certificate in the cert-manager namespace
+          - secret:
+              name: evocloud-ca-bundle
+              key: "ca.crt"
+        target:
+          configMap:
+            key: "evocloud-bundle-cert.pem"
+            metadata:
+              labels:
+                app.kubernetes.io/component: trust-bundle-certificate
+          additionalFormats:
+            jks:
+              key: "bundle.jks"
+            pkcs12:
+              key: "bundle.p12"
