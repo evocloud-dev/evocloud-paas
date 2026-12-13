@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+#############################################
+#DEPLOYING CERT-MANAGER CSI DRIVER
+#############################################
+#Reference: https://github.com/cert-manager/csi-driver/tree/main
+#           https://github.com/cert-manager/csi-driver/blob/main/deploy/charts/csi-driver/values.yaml
+
+# https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: cert-manager-csi-driver
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "20m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: FluxInstance
+      name: flux
+      namespace: flux-system
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager
+      ready: true
+    # Add dependsOn Monitoring Stack
+
+  resources:
+    #https://github.com/fluxcd-community/flux2-schemas/blob/main/ocirepository-source-v1.json
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: cert-manager-csi-driver
+        namespace: flux-system
+      spec:
+        interval: 12h
+        url: oci://quay.io/jetstack/charts/cert-manager-csi-driver
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "0.16.*"
+
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: cert-manager-csi-driver
+        namespace: cert-manager
+      spec:
+        #serviceAccountName: certmanager-sa
+        chartRef:
+          kind: OCIRepository
+          name: cert-manager-csi-driver
+          namespace: flux-system
+        interval: 30m
+        timeout: 15m0s
+        install:
+          remediation:
+            retries: 3
+        upgrade:
+          remediation:
+            retries: 2
+        driftDetection:
+          mode: enabled
+        #https://github.com/cert-manager/csi-driver/blob/main/deploy/charts/csi-driver/values.yaml
+        values:
+          nodeSelector:
+            kubernetes.io/os: linux
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule

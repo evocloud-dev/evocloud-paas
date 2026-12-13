@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MPL-2.0
+---
 ############################################
 #DEPLOYING OCM FLEETCONFIG CONTROLLER
 ############################################
@@ -26,7 +28,7 @@ spec:
     # dependsOn cert-manager
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
-      name: cert-manager-stack
+      name: cert-manager
       namespace: cert-manager
       ready: true
     # dependsOn kube-promstack-operator

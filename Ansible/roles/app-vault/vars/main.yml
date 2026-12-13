@@ -2,15 +2,15 @@
 os_arch: 'linux_amd64'
 
 # renovate: datasource=github-releases depName=hashicorp/vault versioning=semver
-vault_ver: '1.21.4'
+vault_ver: '2.2.2'
 
 vault_force_update: true
 
 vault_install_dir: /usr/local/bin
 
-# https://releases.hashicorp.com/vault/1.21.4/vault_1.21.4_linux_amd64.zip
+# https://releases.hashicorp.com/vault/2.2.2/vault_2.2.2_linux_amd64.zip
 vault_download_url: 'https://releases.hashicorp.com/vault/{{ vault_ver }}/vault_{{ vault_ver }}_{{ os_arch }}.zip'
 
-# https://releases.hashicorp.com/vault/1.21.4/vault_1.21.4_SHA256SUMS
-vault_checksum: 'sha256:889b681990fe221b884b7932fa9c9dd0ee9811b9349554f1aa287ab63c9f3dae'
+# https://releases.hashicorp.com/vault/2.2.2/vault_2.2.2_SHA256SUMS
+vault_checksum: 'sha256:5700edf139113609962fe371af7d2a53de8ecb720d545dc39b43de204515d3c4'
 

@@ -1,9 +1,9 @@
+# SPDX-License-Identifier: MPL-2.0
+---
 ############################################
 #DEPLOYING ROOK STORAGE SOLUTION
 ############################################
 # Reference: https://docs.siderolabs.com/kubernetes-guides/csi/ceph-with-rook
-
----
 # https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
@@ -28,6 +28,7 @@ spec:
       metadata:
         name: rook-ceph
         labels:
+          goldilocks.fairwinds.com/enabled: "true"
           pod-security.kubernetes.io/enforce: privileged
           pod-security.kubernetes.io/warn: privileged
           pod-security.kubernetes.io/audit: privileged

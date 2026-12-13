@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+############################################
+#DEPLOYING Falco Runtime Security
+############################################
+# Reference:
+#            https://github.com/falcosecurity/falco-operator/blob/main/examples/quickstart.yaml
+#
+# TO DO LATER: Support production grade outputs other than stdout: https://github.com/falcosecurity/falcosidekick#outputs
+
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: falco-operator
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "20m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: FluxInstance
+      name: flux
+      namespace: flux-system
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: fluent-operator
+      namespace: fluent-operator
+      ready: true
+    #DependsOn monitoring
+
+  resources:
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: falco-operator
+        labels:
+          goldilocks.fairwinds.com/enabled: "true"
+          pod-security.kubernetes.io/enforce: privileged #Falco must not set securityContext.privileged=true
+
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: falco-operator
+        namespace: flux-system
+      spec:
+        interval: 12h
+        url: oci://ghcr.io/falcosecurity/charts/falco-operator
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "0.4.*"
+
+    #The Falco Operator is now the recommended way to deploy Falco ecosystem on Kubernetes.
+    #It provides a declarative, Kubernetes-native experience with Custom Resources for managing Falco instances, rules, plugins, and configuration
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: falco-operator
+        namespace: falco-operator
+      spec:
+        #serviceAccountName: flux-operator
+        chartRef:
+          kind: OCIRepository
+          name: falco-operator
+          namespace: flux-system
+        interval: 30m
+        timeout: 15m0s
+        install:
+          remediation:
+            retries: 3
+        upgrade:
+          remediation:
+            retries: 2
+        driftDetection:
+          mode: enabled
