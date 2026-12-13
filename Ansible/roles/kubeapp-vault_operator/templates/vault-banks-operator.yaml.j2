@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+############################################
+#DEPLOYING Vault-Banks Operator
+############################################
+#Reference: https://github.com/bank-vaults/vault-operator
+#           https://github.com/bank-vaults/vault-operator/tree/main/deploy/charts/vault-operator
+
+# https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: vault-banks-operator
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "20m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: FluxInstance
+      name: flux
+      namespace: flux-system
+      ready: true
+    # Add dependsOn Kube-prometheus-stack
+    # Add dependsOn velero for backup
+
+  resources:
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: vault-operator
+        labels:
+          goldilocks.fairwinds.com/enabled: "true"
+
+    #https://github.com/fluxcd-community/flux2-schemas/blob/main/ocirepository-source-v1.json
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: vault-banks-operator
+        namespace: flux-system
+      spec:
+        interval: 12h
+        url: oci://ghcr.io/bank-vaults/helm-charts/vault-operator
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "1.24.*"
+
+    # Vault banks Helmrelease
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: vault-banks-operator
+        namespace: vault-operator
+      spec:
+        #serviceAccountName: vault-sa
+        chartRef:
+          kind: OCIRepository
+          name: vault-banks-operator
+          namespace: flux-system
+        interval: 30m
+        timeout: 15m0s
+        install:
+          remediation:
+            retries: 3
+        upgrade:
+          remediation:
+            retries: 2
+        driftDetection:
+          mode: enabled
+        #https://github.com/bank-vaults/vault-operator/blob/main/deploy/charts/vault-operator/values.yaml
+        values:
+          replicaCount: 2
+          priorityClassName: system-cluster-critical
+          monitoring:
+            serviceMonitor:
+              enabled: false

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #This playbook will deploy Flux Gitops operator into Kubernetes
 #References: https://fluxcd.io/flux/cmd/flux_bootstrap_gitlab/

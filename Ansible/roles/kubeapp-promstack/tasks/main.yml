@@ -17,9 +17,13 @@
 ######################################################
 - name: Staging Kubernetes manifests...
   ansible.builtin.template:
-    src: "{{ item }}"
-    dest: "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ item | basename | regex_replace('\\.j2$', '') }}"
-  loop: "{{ query('fileglob', 'templates/*.yaml.j2') }}"
+    src: "{{ item }}.j2"
+    dest: "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ item }}"
+  loop:
+    - '{{ kubeapp_name }}-rset.yaml'
+    - 'httproute-alertmanager.yaml'
+    - 'httproute-grafana.yaml'
+    - 'httproute-prometheus.yaml'
 
 - name: Deploying Kubernetes manifests...
   kubernetes.core.k8s:
@@ -29,8 +33,8 @@
   loop:
     - "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ kubeapp_name }}-rset.yaml"
     - "{{ kubeapp_dir }}/{{ kubeapp_name }}/httproute-alertmanager.yaml"
-    - "{{ kubeapp_dir }}/{{ kubeapp_name }}/httproute-prometheus.yaml"
     - "{{ kubeapp_dir }}/{{ kubeapp_name }}/httproute-grafana.yaml"
+    - "{{ kubeapp_dir }}/{{ kubeapp_name }}/httproute-prometheus.yaml"
   register: promstack_deploy_result
   until: promstack_deploy_result is succeeded
   retries: 4

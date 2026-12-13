@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #Source: https://gateway-api.sigs.k8s.io/guides/http-redirect-rewrite/
 ###############################################

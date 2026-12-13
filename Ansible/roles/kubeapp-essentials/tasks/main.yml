@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #This playbook will deploy Cert-Manager with integration with IPA to provide automatic certificate issuance for Kubernetes
 #References:
@@ -35,14 +36,20 @@
   loop:
     - "{{ kubeapp_dir }}/cert-manager"
     - "{{ kubeapp_dir }}/external-dns"
+    - "{{ kubeapp_dir }}/flux-ui"
 
 - name: Creating cert-manager namespace...
   kubernetes.core.k8s:
     kubeconfig: "{{ kubeconfig }}"
-    api_version: v1
-    kind: Namespace
-    name: "{{ certmanager_namespace }}"
     state: present
+    definition:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: "{{ certmanager_namespace }}"
+        labels:
+          goldilocks.fairwinds.com/enabled: "true"
+          pod-security.kubernetes.io/enforce: privileged
 
 - name: Reading in IPA ca-bundle certificate (base64 encoded)...
   ansible.builtin.slurp:
@@ -71,6 +78,20 @@
       stringData:
         secret: "{{ tsig_secret_value.stdout }}"
 
+- name: Creating kubernetes secret with ipa ca bundle...
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig }}"
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: evocloud-ca-bundle
+        namespace: "{{ certmanager_namespace }}"
+      type: Opaque
+      data:
+        ca.crt: "{{ ipa_ca_bundle.content }}"
+
 ##############################################
 #Deploying cert-manager
 ##############################################
@@ -79,8 +100,10 @@
     src: "{{ item }}.j2"
     dest: "{{ kubeapp_dir }}/cert-manager/{{ item }}"
   loop:
-    - flux-cert-manager.yaml
+    - cert-manager-rset.yaml
     - cert-manager-issuer.yaml
+    - trust-manager-rset.yaml
+    - cert-manager-csi-driver.yaml
 
 - name: Deploying cert-manager manifests...
   kubernetes.core.k8s:
@@ -88,8 +111,10 @@
     state: present
     src: "{{ item }}"
   loop:
-    - "{{ kubeapp_dir }}/cert-manager/flux-cert-manager.yaml"
+    - "{{ kubeapp_dir }}/cert-manager/cert-manager-rset.yaml"
     - "{{ kubeapp_dir }}/cert-manager/cert-manager-issuer.yaml"
+    - "{{ kubeapp_dir }}/cert-manager/trust-manager-rset.yaml"
+    - "{{ kubeapp_dir }}/cert-manager/cert-manager-csi-driver.yaml"
   register: certmanager_deploy_result
   until: certmanager_deploy_result is succeeded
   retries: 4
@@ -103,7 +128,7 @@
     src: "{{ item }}.j2"
     dest: "{{ kubeapp_dir }}/external-dns/{{ item }}"
   loop:
-    - flux-external-dns.yaml
+    - external-dns.yaml
 
 - name: Deploying external-dns manifests...
   kubernetes.core.k8s:
@@ -111,4 +136,22 @@
     state: present
     src: "{{ item }}"
   loop:
-    - "{{ kubeapp_dir }}/external-dns/flux-external-dns.yaml"
+    - "{{ kubeapp_dir }}/external-dns/external-dns.yaml"
+
+##############################################
+#Deploying flux-ui-httproute
+##############################################
+- name: Staging flux-ui-httproute manifests...
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ kubeapp_dir }}/flux-ui/{{ item }}"
+  loop:
+    - flux-ui-httproute.yaml
+
+- name: Deploying flux-ui-httproute manifests...
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig }}"
+    state: present
+    src: "{{ item }}"
+  loop:
+    - "{{ kubeapp_dir }}/flux-ui/flux-ui-httproute.yaml"

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 ---
 #This playbook will deploy the CSI External Snapshot Controller
 #References: https://github.com/home-operations/helm-charts/tree/main/charts/snapshot-controller

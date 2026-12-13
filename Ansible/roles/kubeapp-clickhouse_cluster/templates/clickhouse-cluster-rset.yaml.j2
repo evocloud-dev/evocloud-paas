@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+############################################
+#DEPLOYING Altinity ClickHouse Cluster
+############################################
+#Reference: https://docs.altinity.com/altinitykubernetesoperator/kubernetesquickstartguide/quickzookeeper/
+
+# https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: clickhouse-cluster
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "20m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: FluxInstance
+      name: flux
+      namespace: flux-system
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: clickhouse-operator
+      namespace: clickhouse-cluster
+      ready: true
+    #Requirement for storageclass
+    #Requirement for cert-manager
+
+  resources:
+    ###########################################################################
+    # ClickHouseKeeper replaces ZooKeeper
+    ###########################################################################
+    - apiVersion: clickhouse-keeper.altinity.com/v1
+      kind: ClickHouseKeeperInstallation
+      metadata:
+        name: clickhouse-keeper
+        namespace: clickhouse-cluster
+      spec:
+        configuration:
+          clusters:
+            - name: chk-keeper # May not be more than 15 bytes
+              layout:
+                replicasCount: 3 # Must be an odd number
+        defaults:
+          templates:
+            podTemplate: chk-keeper-default
+            volumeClaimTemplate: chk-keeper-storage
+        templates:
+          #Template definition for podTemplate
+          podTemplates:
+            - name: chk-keeper-default
+              metadata:
+                labels:
+                  app: clickhouse-keeper
+                containers:
+                  - name: clickhouse-keeper
+                    imagePullPolicy: IfNotPresent
+                    #https://hub.docker.com/r/altinity/clickhouse-keeper/tags
+                    image: altinity/clickhouse-keeper:26.3.64.10001.altinitystable
+                    resources:
+                      requests:
+                        memory: "256M"
+                        cpu: "1"
+                      limits:
+                        memory: "4Gi"
+                        cpu: "2"
+                securityContext:
+                  fsGroup: 101
+          #Template definition for volumeClaimTemplate
+          volumeClaimTemplates:
+            - name: chk-keeper-storage
+              reclaimPolicy: Delete #Change this to Retain in production
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                resources:
+                  requests:
+                    storage: 10Gi
+                storageClassName: "ceph-block"
+
+    ###########################################################################
+    # ClickHouse Cluster
+    ###########################################################################
+    - apiVersion: clickhouse.altinity.com/v1
+      kind: ClickHouseInstallation
+      metadata:
+        name: clickhouse-cluster
+        namespace: clickhouse-cluster
+      spec:
+        configuration:
+          clusters:
+            - name: chk-cluster #May not be more than 15 bytes
+              layout:
+                shardsCount: 1
+                replicasCount: 2
+              templates:
+                podTemplate: chk-pod-template
+          #Link with Clickhouse-Keeper
+          zookeeper:
+            nodes:
+              - host: keeper-clickhouse-keeper.clickhouse-cluster
+                port: 2181
+        templates:
+          #Template definition for podTemplate
+          podTemplates:
+            - name: chk-pod-template
+              spec:
+                containers:
+                  - name: clickhouse
+                    #https://hub.docker.com/r/altinity/clickhouse-server/tags
+                    image: altinity/clickhouse-server:26.3.64.10001.altinitystable
+                    volumeMounts:
+                      - name: chk-cluster-storage
+                        mountPath: /var/lib/clickhouse
+          #Template definition for volumeClaimTemplate
+          volumeClaimTemplates:
+            - name: chk-cluster-storage
+              reclaimPolicy: Delete #Change this to Retain in production
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                resources:
+                  requests:
+                    storage: 5Gi
+                storageClassName: "ceph-block"

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+#Source: https://gateway-api.sigs.k8s.io/guides/http-redirect-rewrite/
+###############################################
+# Renovate HTTPROUTE
+###############################################
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: renovate-http
+  namespace: renovate-operator
+spec:
+  parentRefs:
+    - name: shared-gtw
+      group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: evocloud-ns
+      sectionName: http-renovate
+  hostnames:
+    - renovate.{{ domain_tld }}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: renovate-https
+  namespace: renovate-operator
+  annotations:
+    #https://github.com/stakater/Forecastle/blob/master/pkg/annotations/annotations.go
+    forecastle.stakater.com/expose: "true"
+    forecastle.stakater.com/icon: "https://raw.githubusercontent.com/mogenius/renovate-operator/refs/heads/main/src/static/assets/favicon.png"
+    forecastle.stakater.com/appName: "Renovate Bot"
+    forecastle.stakater.com/group: "APIs & Interfaces"
+    forecastle.stakater.com/instance: "Evodashboard"
+    forecastle.stakater.com/properties: "Platform:EvoCloud, Version:1.0.0"
+    forecastle.stakater.com/network-restricted: "true"
+spec:
+  parentRefs:
+    - name: shared-gtw
+      group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: evocloud-ns
+      sectionName: https-renovate
+  hostnames:
+    - renovate.{{ domain_tld }}
+  rules:
+    - backendRefs:
+        - name: renovate-operator
+          port: 8081
+          kind: Service
+      matches:
+        - path:
+            type: PathPrefix
+            value: /

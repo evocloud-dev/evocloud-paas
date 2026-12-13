@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+############################################
+#DEPLOYING OpenSearch Operator
+############################################
+
+#Reference: https://docs.opensearch.org/latest/install-and-configure/install-opensearch/operator/index/
+#           https://github.com/opensearch-project/opensearch-k8s-operator/tree/main/charts/opensearch-cluster
+#           https://github.com/opensearch-project/opensearch-k8s-operator/blob/main/charts/opensearch-cluster/values.yaml
+#           https://edka.io/docs/apps/opensearch/
+
+#           helm repo add opensearch-operator https://opensearch-project.github.io/opensearch-k8s-operator/
+#           helm search repo opensearch-operator
+
+# https://kubernetes-schemas.pages.dev/fluxcd.controlplane.io/resourceset_v1.json
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: opensearch-operator
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcile: "enabled"
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "20m"
+spec:
+  dependsOn:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: FluxInstance
+      name: flux
+      namespace: flux-system
+      ready: true
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager
+      ready: true
+    #Requirement for storageclass
+    #Requirement for promstack
+
+  resources:
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: opensearch-operator
+        labels:
+          goldilocks.fairwinds.com/enabled: "true"
+
+    # OpenSearch OCI Repository
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: opensearch-operator
+        namespace: flux-system
+      spec:
+        interval: 12h
+        url: oci://ghcr.io/evocloud-dev/charts/opensearch-operator
+        layerSelector:
+          mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
+          operation: copy
+        ref:
+          semver: "3.0.*"
+
+    # OpenSearch Operator Helmrelease
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: opensearch-operator
+        namespace: opensearch-operator
+      spec:
+        chartRef:
+          kind: OCIRepository
+          name: opensearch-operator
+          namespace: flux-system
+        interval: 30m
+        timeout: 15m0s
+        install:
+          remediation:
+            retries: 3
+        upgrade:
+          remediation:
+            retries: 2
+        driftDetection:
+          mode: enabled
+        #https://github.com/opensearch-project/opensearch-k8s-operator/blob/main/charts/opensearch-operator/values.yaml
+        values:
+          manager:
+            dnsBase: cluster.local
+            loglevel: error
+          legacyAPI:
+            # -- Enable support for the deprecated `opensearch.opster.io/v1` API group. When false, deprecated CRDs, webhooks, RBAC rules, and manager watches are skipped. WARNING: disabling this while opensearch.opster.io resources still exist deletes those CRDs and all remaining custom resources stored under them, unless crds.keep is true and the live CRDs already carry the keep annotation from an earlier upgrade.
+            enabled: false

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MPL-2.0
+---
+#Source: https://gateway-api.sigs.k8s.io/guides/http-redirect-rewrite/
+###############################################
+# Vault Cluster HTTPROUTE
+###############################################
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vault-http
+  namespace: vault-cluster
+spec:
+  parentRefs:
+    - name: shared-gtw
+      group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: evocloud-ns
+      sectionName: http-vault
+  hostnames:
+    - vault.{{ domain_tld }}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vault-https
+  namespace: vault-cluster
+  annotations:
+    #https://github.com/stakater/Forecastle/blob/master/pkg/annotations/annotations.go
+    forecastle.stakater.com/expose: "true"
+    forecastle.stakater.com/icon: "https://raw.githubusercontent.com/cncf/artwork/refs/heads/main/projects/bank-vaults/icon/color/bank-vaults-icon-color.svg"
+    forecastle.stakater.com/appName: "Vault Secret Store"
+    forecastle.stakater.com/group: "Security"
+    forecastle.stakater.com/instance: "Evodashboard"
+    forecastle.stakater.com/properties: "Platform:EvoCloud, Version:1.0.0"
+    forecastle.stakater.com/network-restricted: "true"
+spec:
+  parentRefs:
+    - name: shared-gtw
+      group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: evocloud-ns
+      sectionName: https-vault
+  hostnames:
+    - vault.{{ domain_tld }}
+  rules:
+    - backendRefs:
+        - name: vault
+          port: 8200
+          kind: Service
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
