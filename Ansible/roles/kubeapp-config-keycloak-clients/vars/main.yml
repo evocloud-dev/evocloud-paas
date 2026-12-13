@@ -1,8 +1,9 @@
 ---
 domain_tld: ""
-kc_app_realm: "EvoCloud"
+kc_app_realm: ""
+kc_hostname: ""
 keycloak_admin_realm: "master"
-keycloak_url: "https://sso.{{ domain_tld }}/auth/auth"
+keycloak_url: "https://{{ kc_hostname }}.{{ domain_tld }}/auth/auth"
 kubeconfig: '/home/{{ cloud_user }}/kubeconfig/kubeconfig-{{ kube_cluster_name }}.yaml'
 oidc_provider_name: "Keycloak"
 oidc_validate_certs: true
