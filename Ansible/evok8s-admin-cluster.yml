@@ -17,3 +17,8 @@
     - kubeapp-headlamp
     - kubeapp-harbor
     - kubeapp-dragonfly
+    - kubeapp-evodesktop
+    - kubeapp-config-secrets
+    - kubeapp-config-keycloak-clients
+    - kubeapp-config-oidc-rbac
+

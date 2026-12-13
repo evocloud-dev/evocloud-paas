@@ -101,7 +101,7 @@ spec:
       tls:
         mode: Terminate #Passthrough mode is not supported yet.
         certificateRefs:
-          - name: https-altertmanager-tls
+          - name: https-alertmanager-tls
             kind: Secret            #https://github.com/cert-manager/cert-manager/issues/5610
             namespace: evocloud-ns
     ###############################################

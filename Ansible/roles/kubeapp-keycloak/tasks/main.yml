@@ -28,6 +28,7 @@
     src: "{{ item }}"
   loop:
     - "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ kubeapp_name }}-rset.yaml"
+    - "{{ kubeapp_dir }}/{{ kubeapp_name }}/httproute.yaml"
   register: keycloak_deploy_result
   until: keycloak_deploy_result is succeeded
   retries: 10

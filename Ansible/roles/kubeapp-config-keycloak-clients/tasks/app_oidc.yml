@@ -14,7 +14,7 @@
     _oidc_drift: []
     _oidc_password: "{{ creds_store[app.oidc.api.password_key] if app.oidc.api is defined else '' }}"
   vars:
-    _issuer: "{{ keycloak_public_url }}/realms/{{ kc_app_realm }}"
+    _issuer: "{{ keycloak_url }}/realms/{{ kc_app_realm }}"
     _tokens:
       client_id: "{{ app.name }}"
       client_secret: "{{ kc_client_secrets[app.name] }}"

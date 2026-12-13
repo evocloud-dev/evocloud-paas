@@ -3,7 +3,7 @@
 #References:
 
 - ansible.builtin.debug:
-    msg: "########### STARTING ANSIBLE ROLE: kubeapp-oidc-rbac ##############"
+    msg: "########### STARTING ANSIBLE ROLE: kubeapp-config-oidc-rbac ##############"
 
 - name: Creating directories for manifest files...
   ansible.builtin.file:

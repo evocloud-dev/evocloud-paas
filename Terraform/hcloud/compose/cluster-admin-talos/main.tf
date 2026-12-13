@@ -3,41 +3,6 @@
 #--------------------------------------------------
 # Ref Machine Config: https://github.com/onedr0p/home-ops/blob/a4749eaf4a3b272895433bf0c708d2296f6e979d/talos/machineconfig.yaml.j2
 
-# Locals for better variable manipulation
-locals {
-  trusted_roots_patch = yamlencode({
-    apiVersion = "v1alpha1"
-    kind = "TrustedRootsConfig"
-    name = "evoidp-ca-certificate"
-    certificates = data.local_file.evoidp_ca.content
-  })
-
-  talos_containerd_config = yamlencode({
-    machine = {
-      files = [
-        {
-          op          = "create"
-          path        = "/etc/cri/conf.d/20-customization.part"
-          content     = <<-EOT
-            [plugins."io.containerd.cri.v1.images"]
-              discard_unpacked_layers = false
-            [plugins."io.containerd.cri.v1.runtime"]
-              device_ownership_from_security_context = true
-          EOT
-        }
-      ]
-    }
-  })
-
-  dragonfly_p2p =   yamlencode({
-    apiVersion   = "v1alpha1"
-    kind         = "RegistryMirrorConfig"
-    name         = "*"
-    endpoints    = [{ url = "http://127.0.0.1:4001" }]
-    skipFallback = false
-  })
-}
-
 data "hcloud_image" "evok8s" {
   with_selector = "name=${var.TALOS_AMI_NAME}" #The Talos Machine Image must be tagged with the name label
   most_recent = true

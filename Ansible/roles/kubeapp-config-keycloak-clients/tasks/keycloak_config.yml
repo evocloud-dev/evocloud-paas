@@ -1,4 +1,14 @@
 ---
+- name: Keycloak | Wait for master realm to be reachable
+  ansible.builtin.uri:
+    url: "{{ keycloak_url }}/realms/master/.well-known/openid-configuration"
+    ca_path: /etc/ipa/ca.crt
+    status_code: 200
+  register: kc_ready
+  retries: 60
+  delay: 10
+  until: kc_ready.status == 200
+
 # Create an evocloud realm
 - name: Keycloak | Create or update realm
   community.general.keycloak_realm:
@@ -108,10 +118,3 @@
       {{ dict(kc_secrets.results | map(attribute='item.name')
               | zip(kc_secrets.results | map(attribute='clientsecret_info.value'))) }}
   no_log: true
-
-- name: Print client secrets
-  ansible.builtin.debug:
-    msg: "{{ item.name }}: {{ kc_client_secrets[item.name] }}"
-  loop: "{{ app_list }}"
-  loop_control:
-    label: "{{ item.name }}"

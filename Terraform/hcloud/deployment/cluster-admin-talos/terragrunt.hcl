@@ -15,11 +15,6 @@ inputs = {
   kubernetes_version           = "v1.37.1"
   taloslb_revision             = "0.1.0"
   cluster_post_config_revision = "0.1.0"
-
-  #Don't like that this is hard coded here
-  oidc_issuer_url    = "https://sso.evocloud.vince/auth/realms/EvoCloud"
-  oidc_audiences     = ["headlamp"]
-  oidc_issuer_ca_pem = file("/etc/ipa/ca.crt")
 }
 
 #--------------------------------------------------

@@ -28,6 +28,9 @@
     src: "{{ item }}"
   loop:
     - "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ kubeapp_name }}-rset.yaml"
+    - "{{ kubeapp_dir }}/{{ kubeapp_name }}/httproute-alertmanager.yaml"
+    - "{{ kubeapp_dir }}/{{ kubeapp_name }}/httproute-prometheus.yaml"
+    - "{{ kubeapp_dir }}/{{ kubeapp_name }}/httproute-grafana.yaml"
   register: promstack_deploy_result
   until: promstack_deploy_result is succeeded
   retries: 4

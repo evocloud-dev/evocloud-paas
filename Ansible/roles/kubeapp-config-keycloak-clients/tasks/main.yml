@@ -1,9 +1,12 @@
 ---
-# 1. Create evocloud-ca secret??
+#This playbook will configure Keycloak to support OIDC for apps
+#References:
+
+- ansible.builtin.debug:
+    msg: "########### STARTING ANSIBLE ROLE: kubeapp-config-keycloak-clients ##############"
 
 - name: OIDC | configure keycloak
   ansible.builtin.import_tasks: keycloak_config.yml
-
 
 - name: OIDC | configure applications
   ansible.builtin.include_tasks: app_oidc.yml

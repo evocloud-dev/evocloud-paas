@@ -28,7 +28,9 @@
     src: "{{ item }}"
   loop:
     - "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ kubeapp_name }}-rset.yaml"
+    - "{{ kubeapp_dir }}/{{ kubeapp_name }}/httproute.yaml"
   register: headlamp_deploy_result
   until: headlamp_deploy_result is succeeded
   retries: 4
   delay: 30
+
