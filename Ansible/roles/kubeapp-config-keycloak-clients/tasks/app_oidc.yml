@@ -118,6 +118,7 @@
 
 - name: "{{ app.name }} | OIDC secret"
   kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig }}"
     state: present
     definition:
       apiVersion: v1
@@ -133,7 +134,7 @@
 
 - name: "{{ app.name }} | restart to pick up new OIDC secret"
   kubernetes.core.k8s:
-    kubeconfig: "{{ kubeconfig_path }}"
+    kubeconfig: "{{ kubeconfig }}"
     state: patched
     kind: "{{ _oidc.restart.kind | capitalize }}"
     namespace: "{{ _oidc.restart.namespace }}"
