@@ -5,7 +5,7 @@
     ca_path: /etc/ipa/ca.crt
     status_code: 200
   register: kc_ready
-  retries: 60
+  retries: 5
   delay: 10
   until: kc_ready.status == 200
 
