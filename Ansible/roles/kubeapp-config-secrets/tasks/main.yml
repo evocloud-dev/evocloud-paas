@@ -1,0 +1,37 @@
+---
+#This playbook will create secrets and/or config maps for apps integrating with Keycloak via OIDC
+#References:
+- ansible.builtin.debug:
+    msg: "########### STARTING ANSIBLE ROLE: kubeapp-config-secrets ##############"
+
+- name: Read CA cert
+  ansible.builtin.slurp:
+    src: "{{ ca_cert_path }}"
+  register: ca_cert
+
+
+- name: Get active namespaces
+  kubernetes.core.k8s_info:
+    kubeconfig: "{{ kubeconfig }}"
+    api_version: v1
+    kind: Namespace
+    field_selectors:
+      - status.phase=Active
+  register: active_namespaces
+
+- name: Create CA secrets and configmaps
+  kubernetes.core.k8s:
+    kubeconfig: "{{ kubeconfig }}"
+    state: present
+    definition:
+      apiVersion: v1
+      kind: "{{ item.kind }}"
+      metadata:
+        name: "{{ item.name }}"
+        namespace: "{{ item.namespace }}"
+      data:
+        ca.crt: "{{ ca_cert.content if item.kind == 'Secret' else (ca_cert.content | b64decode) }}"
+  loop: "{{ ca_objects }}"
+  loop_control:
+    label: "{{ item.kind }} {{ item.namespace }}/{{ item.name }}"
+  when: item.namespace in (active_namespaces.resources | map(attribute='metadata.name') | list)

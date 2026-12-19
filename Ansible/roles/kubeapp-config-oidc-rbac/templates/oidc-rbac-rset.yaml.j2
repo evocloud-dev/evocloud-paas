@@ -1,0 +1,61 @@
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: oidc-access
+  namespace: flux-system
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/part-of: oidc-access
+
+  # One entry per (Keycloak group -> ClusterRole) binding.
+  # `group` is the raw Keycloak value; the "oidc:" prefix is added below and
+  # must match oidc_prefix in apiserver-oidc.tf.
+  inputs:
+    - name: admins
+      role: cluster-admin
+      group: headlamp-admins
+    - name: viewers
+      role: view
+      group: headlamp-viewers
+    - name: viewers-cluster-read
+      role: oidc-cluster-reader
+      group: headlamp-viewers
+
+  resources:
+    # No templating, so it's identical for every input and only created once.
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: oidc-cluster-reader
+      rules:
+        - apiGroups: [""]
+          resources: ["nodes", "namespaces", "persistentvolumes"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["storage.k8s.io"]
+          resources: ["storageclasses", "csidrivers", "csinodes", "volumeattachments"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["apiextensions.k8s.io"]
+          resources: ["customresourcedefinitions"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["networking.k8s.io"]
+          resources: ["ingressclasses"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["metrics.k8s.io"]
+          resources: ["nodes", "pods"]
+          verbs: ["get", "list", "watch"]
+
+    # Rendered once per input.
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: oidc-<< inputs.name >>
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: << inputs.role >>
+      subjects:
+        - apiGroup: rbac.authorization.k8s.io
+          kind: Group
+          name: oidc:<< inputs.group >>
