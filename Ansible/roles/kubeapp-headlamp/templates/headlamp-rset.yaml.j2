@@ -51,7 +51,7 @@ spec:
           enabled: true
           name: headlamp-oidc
           hasScopes: true
-        callbackURL: https://paas.evocloud.vince/oidc-callback
+        callbackURL: https://paas.{{ domain_tld }}/oidc-callback
         autoLogin: true
         useAccessToken: false
     initContainers:
