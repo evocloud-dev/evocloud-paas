@@ -82,7 +82,7 @@ spec:
         values:
           auth:
             username: keycloak
-            password: keycloakpass
+            password: {{ creds_store.keycloakdb_passwd }}
             database: keycloakdb
           primary:
             persistence:
@@ -101,7 +101,7 @@ spec:
           mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
           operation: copy
         ref:
-          semver: "7.2.*"
+          semver: "7.4.*"
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
       metadata:
@@ -124,12 +124,21 @@ spec:
         driftDetection:
           mode: enabled
         values:
+          http:
+            relativePath: /auth
+          proxy:
+            enabled: true
+            mode: xforwarded
+            http:
+              enabled: true
           replicas: 1
           command:
             - "/opt/keycloak/bin/kc.sh"
             - "start"
             - "--http-port=8080"
-            - "--hostname-strict=false"
+            - "--hostname=https://sso.{{ domain_tld }}/auth"
+            - "--proxy-headers=xforwarded"
+            - "--http-enabled=true"
           extraEnv: |
             - name: JAVA_OPTS_APPEND
               value: >-
@@ -137,31 +146,31 @@ spec:
             - name: KC_BOOTSTRAP_ADMIN_USERNAME
               value: admin
             - name: KC_BOOTSTRAP_ADMIN_PASSWORD
-              value: admin123
-            - name: KC_PROXY
-              value: "edge"
+              value: {{ creds_store.kc_bootstrap_passwd }}
+            #- name: KC_PROXY
+            #  value: "edge"
             - name: KC_HOSTNAME
-              value: "sso.evocloud.gov"
-            - name: KC_HOSTNAME_STRICT_HTTPS
-              value: "true"
+              value: "https://sso.{{ domain_tld }}/auth"
+            #- name: KC_HOSTNAME_STRICT_HTTPS
+            #  value: "true"
           dbchecker:
             enabled: true
           database:
             vendor: postgres
-            hostname: kube-keycloak-postgresql.evocloud-ns.svc.cluster.local
+            hostname: postgresql-keycloak.evocloud-ns.svc.cluster.local
             port: 5432
             database: keycloakdb
             username: keycloak
-            password: keycloakpass
+            password: {{ creds_store.keycloakdb_passwd }}
           autoscaling:
-            enabled: true
+            enabled: false
             minReplicas: 1
             maxReplicas: 10
-          httpRoute:
-            enabled: true
-            parentRefs:
-              - name: shared-gtw
-                namespace: evocloud-ns
-                sectionName: https-sso-tls
-            hostnames:
-              - sso.evocloud.gov
+          #httpRoute:
+          #  enabled: true
+          #  parentRefs:
+          #    - name: shared-gtw
+          #      namespace: evocloud-ns
+          #      sectionName: https-sso-tls
+          #  hostnames:
+          #    - sso.{{ domain_tld}}
