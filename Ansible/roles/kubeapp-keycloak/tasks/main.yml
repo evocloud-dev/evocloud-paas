@@ -18,9 +18,11 @@
 ######################################################
 - name: Staging Kubernetes manifests...
   ansible.builtin.template:
-    src: "{{ item }}"
-    dest: "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ item | basename | regex_replace('\\.j2$', '') }}"
-  loop: "{{ query('fileglob', 'templates/*.yaml.j2') }}"
+    src: "{{ item }}.j2"
+    dest: "{{ kubeapp_dir }}/{{ kubeapp_name }}/{{ item }}"
+  loop:
+    - keycloak-rset.yaml
+    - httproute.yaml
 
 - name: Deploying Kubernetes manifests...
   kubernetes.core.k8s:
