@@ -36,6 +36,18 @@
     mode: 0644
   become: true
 
+- name: dnsmasq | send IPA zone to IPA servers
+  ansible.builtin.copy:
+    dest: /etc/dnsmasq.d/ipa.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible
+      {% for ns in ipa_dns_servers %}
+      server=/{{ domain_tld }}/{{ ns }}
+      {% endfor %}
+      no-negcache
+  become: true
+
 - name: Checking if resolv.conf is empty
   ansible.builtin.stat:
     path: '{{ resolv_conf_path }}'

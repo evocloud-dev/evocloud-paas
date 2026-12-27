@@ -87,6 +87,16 @@ variable "DOMAIN_TLD" {
   type        = string
 }
 
+variable "KEYCLOAK_REALM" {
+  description = "Keycloak Realm Name"
+  type        = string
+}
+
+variable "KEYCLOAK_SHORT_HOSTNAME" {
+  description = "Keycloak Hostname"
+  type        = string
+}
+
 variable "vpc_id" {
   description = "VPC ID"
   type        = string
