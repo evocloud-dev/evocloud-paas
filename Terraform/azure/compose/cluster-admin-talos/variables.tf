@@ -1,3 +1,8 @@
+variable "ADMIN_SUBNET_CIDR" {
+  description = "CIDR of the admin subnet used to derive the default gateway"
+  type        = string
+}
+
 variable "ANSIBLE_DEBUG_FLAG" {
   description = "Ansible Debug Flag"
   type        = string
@@ -45,6 +50,16 @@ variable "DOMAIN_TLD" {
 
 variable "IDAM_SHORT_HOSTNAME" {
   description = "IDAM Server Short Hostname"
+  type        = string
+}
+
+variable "KEYCLOAK_REALM" {
+  description = "Keycloak Realm Name"
+  type        = string
+}
+
+variable "KEYCLOAK_SHORT_HOSTNAME" {
+  description = "Keycloak Hostname"
   type        = string
 }
 
@@ -98,11 +113,6 @@ variable "TALOS_WKLD_NODES" {
 
 variable "admin_subnet_id" {
   description = "Admin Subnet Id"
-  type        = string
-}
-
-variable "ADMIN_SUBNET_CIDR" {
-  description = "CIDR of the admin subnet used to derive the default gateway"
   type        = string
 }
 

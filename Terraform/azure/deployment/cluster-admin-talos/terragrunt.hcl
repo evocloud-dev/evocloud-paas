@@ -11,8 +11,9 @@ inputs = {
   cntrl_plane_sgr              = dependency.network-sg.outputs.cntrl_plane_sgr
   worker_sgr                   = dependency.network-sg.outputs.worker_sgr
   cluster_name                 = "evo-cluster-mgr"
-  talos_version                = "v1.11.5"
-  kubernetes_version           = "v1.34.0"
+  #talos_version               = "v1.14.6"
+  talos_version                = "v1.13"
+  kubernetes_version           = "v1.37.1"
   #taloslb_revision             = "0.1.0"
   cluster_post_config_revision = "0.1.0"
 }

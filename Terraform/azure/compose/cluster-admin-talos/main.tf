@@ -1617,7 +1617,9 @@ data "talos_machine_configuration" "talos_controlplane" {
         ]
       }
     }),
+    local.talos_containerd_config,
     local.trusted_roots_patch,
+    local.apiserver_oidc_patch,
   ]
 }
 
@@ -1708,6 +1710,7 @@ data "talos_machine_configuration" "talos_worker" {
         }
       }
     }),
+    local.talos_containerd_config,
     local.trusted_roots_patch,
     local.dragonfly_p2p,
   ]
