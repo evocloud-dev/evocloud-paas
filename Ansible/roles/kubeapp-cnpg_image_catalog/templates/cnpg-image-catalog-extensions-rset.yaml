@@ -38,26 +38,32 @@ spec:
           images.cnpg.io/os: trixie
           images.cnpg.io/type: minimal
       spec:
+        # Component images – this is what the Pooler will use
+        componentImages:
+          - key: pgbouncer
+            image: ghcr.io/cloudnative-pg/pgbouncer:1.26.2@sha256:8f0205cc5aa3d5ee98a28183f41459a4d47cf83c7fa1a9b93ee19734d5c3e18d
+
         # PostgreSQL major versions - OCI images
         images:
           #Major version from 13 through 17 are omitted because they do not support extensions
           #since extension_control_path is a PostgreSQL 18+ feature
           - major: 16
-            image: ghcr.io/cloudnative-pg/postgresql:16.16-202611160820-minimal-trixie@sha256:836a4d140b80af5fb0fb9b43d7aea97304d3eb4d05a422e9d38e7f6b7dd67aae
+            image: ghcr.io/cloudnative-pg/postgresql:16.16-202612140810-minimal-trixie@sha256:ab6a333b523a20ee222d0739d33d3f94241adda5c42025749aa96f706a847e2b
           - major: 17
-            image: ghcr.io/cloudnative-pg/postgresql:17.12-202611160820-minimal-trixie@sha256:67faf4bab0efe261d48975eaa4719e9807bbeeefb75b8d25b6543fe7c3539575
+            image: ghcr.io/cloudnative-pg/postgresql:17.12-202612140810-minimal-trixie@sha256:818f7c571aef296e5b78771330b3418f63302754686927948213cdb24770cc2b
+
           #Starting with PostgreSQL 18 (and CloudNativePG 1.29+), you can attach extension images as read-only volumes instead of baking the extensions into the main PostgreSQL image.
           - major: 18
-            image: ghcr.io/cloudnative-pg/postgresql:18.7-202611160820-minimal-trixie@sha256:452a15584e2aa1ce658c4ae8538b5dc157eb031d41b82fd19882e0c03bcec01d
+            image: ghcr.io/cloudnative-pg/postgresql:18.7-202612140810-minimal-trixie@sha256:219bfbb7aba55a5bb19af7e4969aed6c8c88d1b6e86439a38df66ff3ce84fdcd
             extensions:
               #PgVector is the most popular PostgreSQL extension for vector similarity search
               - name: pgvector
                 image:
-                  reference: ghcr.io/cloudnative-pg/pgvector:0.8.7-202611160937-18-trixie@sha256:d00bec5031990855e70b8dfaab136fb961787e81b7b0d2f3939020a68de1961f
+                  reference: ghcr.io/cloudnative-pg/pgvector:1.0.0-202612161110-18-trixie@sha256:3169e02de539803cb8ba5ca9d55b454660deab345d5d05a04cf09722c9924113
               #PostGIS turns PostgreSQL into a full-featured Geographic Information System (GIS) database
               - name: postgis
                 image:
-                  reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202611160937-18-trixie@sha256:36ba894fc359b9ddedc41842a6debbc5a64cee30526d7efd80b09ef3207a43f2
+                  reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202612161110-18-trixie@sha256:813b53e4efad81e6ed1a55a06542684a84461fe29361c5aeba7a9295fd8300bf
                 ld_library_path:
                   - system
                 env:
@@ -69,7 +75,7 @@ spec:
               #It builds on top of PostGIS (so PostGIS is a required dependency)
               - name: pgrouting
                 image:
-                  reference: ghcr.io/cloudnative-pg/pgrouting:4.0.2-202611160937-18-trixie@sha256:6b61e53579d22efbed716921385f8ffefbdd0acca2bebc47483c5da042494605
+                  reference: ghcr.io/cloudnative-pg/pgrouting:4.0.3-202612161110-18-trixie@sha256:bca7f23d29ea47eb2197715f97af2f5da06145e046870a879892f03e76c0f819
               #VectorChord turns PostgreSQL into a powerful vector database optimized for AI / LLM / RAG (Retrieval-Augmented Generation) workloads
               - name: vchord
                 image:
@@ -81,7 +87,7 @@ spec:
               #DocumentDB turns PostgreSQL into a MongoDB-compatible document database
               - name: documentdb
                 image:
-                  reference: ghcr.io/documentdb/documentdb-kubernetes-operator/documentdb:1.0.1@sha256:e848b1d09d2ec14f4f6e6b87e1f97d7292e43b98a67e7b61d7755e9b4ef06a94
+                  reference: ghcr.io/cnpg-extensions/documentdb:1.2-202611222314-18-trixie@sha256:4021b494d500e5e39763fd870b80666b1e0fecb547a2903ca749facb37c67c6f
                 dynamic_library_path:
                   - "lib"
                 extension_control_path:
@@ -92,17 +98,44 @@ spec:
               #TimescaledDB turns PostgreSQL into a time-series database
               - name: timescaledb-oss
                 image:
-                  reference: ghcr.io/cloudnative-pg/timescaledb-oss:2.32.0-202611160937-18-trixie@sha256:5d2a0f82755b0efd8f6a584d2919cffb294ae90fb412ddefcd68220615d7f622
+                  reference: ghcr.io/cloudnative-pg/timescaledb-oss:2.32.0-202612161110-18-trixie@sha256:cb20e638722afedb07fe27efe38bf98ddceb2a6a2ef06bb9d4942b69296b6935
               #Wal2json extension converts changes from the PostgreSQL Write-Ahead Log (WAL) into JSON format
               - name: wal2json
                 image:
-                  reference: ghcr.io/cloudnative-pg/wal2json:2.7-202611160937-18-trixie@sha256:0f3c609eb2238647c394eb1be5842d3ab039eb431d418249f20eae2ddac804db
+                  reference: ghcr.io/cloudnative-pg/wal2json:2.7-202612161110-18-trixie@sha256:dd43e642454636fdbfc60bae4760d03de30e7497e09182ef0d091875322336de
               #Pgivm extension adds Incremental View Maintenance (IVM) to PostgreSQL
               - name: pg-ivm
                 image:
-                  reference: ghcr.io/cloudnative-pg/pg-ivm:1.17-202611160937-18-trixie@sha256:c95b38558f5f614e0354e1a1ec27214f038a66bb956af44c9ff91c4878254eef
+                  reference: ghcr.io/cloudnative-pg/pg-ivm:1.17-202612161110-18-trixie@sha256:b391f63cbdfd4cd2c0539c46557cde154853caa0eb6791f7a76ed7cdee47fdf9
 
-        # Component images – this is what the Pooler will use
-        componentImages:
-          - key: pgbouncer
-            image: ghcr.io/cloudnative-pg/pgbouncer:1.26.1-202611121015-trixie@sha256:6c91fd7383b8b098bc0c3b71dba4e98bd568c0d301b9fc66027fbc23259c6a7d
+          - major: 19
+            image: ghcr.io/cloudnative-pg/postgresql:19.0-202612140810-minimal-trixie@sha256:bd26815770c863bc4b93365fa90a978b7c82003e4795bd371250cecc5de6637b
+            extensions:
+              #PgVector is the most popular PostgreSQL extension for vector similarity search
+              - name: pgvector
+                image:
+                  reference: ghcr.io/cloudnative-pg/pgvector:1.0.0-202612161110-19-trixie@sha256:50a9435a055134412d911c11f678f5dc2707d72b40c43ea74d424608101c0132
+              #PostGIS turns PostgreSQL into a full-featured Geographic Information System (GIS) database
+              - name: postgis
+                image:
+                  reference: ghcr.io/cloudnative-pg/postgis-extension:3.7.0-202612161110-19-trixie@sha256:a7ea48742317245f2d3de16a315b6f9f4af7e34bdfb8328a74b921cd9b594328
+                ld_library_path:
+                  - system
+                env:
+                  - name: GDAL_DATA
+                    value: $${image_root}/share/gdal
+                  - name: PROJ_DATA
+                    value: $${image_root}/share/proj
+              #pgRouting is a PostgreSQL extension that adds geospatial routing and network analysis capabilities
+              #It builds on top of PostGIS (so PostGIS is a required dependency)
+              - name: pgrouting
+                image:
+                  reference: ghcr.io/cloudnative-pg/pgrouting:4.0.3-202612161110-19-trixie@sha256:8bb372629e7f36b4affe490ccdd23c3a41093eb9df181a7296117c0257908a24
+              #Wal2json extension converts changes from the PostgreSQL Write-Ahead Log (WAL) into JSON format
+              - name: wal2json
+                image:
+                  reference: ghcr.io/cloudnative-pg/wal2json:2.7-202612161110-19-trixie@sha256:5ee042fd75d29088b9e289a55f808c08637e7c3423b602e1cd7f3ae5f77a47b3
+              #Pgivm extension adds Incremental View Maintenance (IVM) to PostgreSQL
+              - name: pg-ivm
+                image:
+                  reference: ghcr.io/cloudnative-pg/pg-ivm:1.17-202612161110-19-trixie@sha256:672c5eff30bb2309a39396fb0c75e1e38861b44b5bc12c385e461ff74f638570
