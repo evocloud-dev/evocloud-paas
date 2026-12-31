@@ -80,6 +80,12 @@ inputs = {
   IDAM_REPLICA_BASE_VOLUME_TYPE = "pd-balanced" #pd-standard | pd-balanced | pd-ssd | pd-extreme
 
   ###########################################################################
+  # Keycloak Single Sign On
+  ###########################################################################
+  KEYCLOAK_SHORT_HOSTNAME = "sso"
+  KEYCLOAK_REALM          = "EvoCloud"
+
+  ###########################################################################
   # Remote Desktop Server
   ###########################################################################
   RDP_SHORT_HOSTNAME   = "evodesktop"
