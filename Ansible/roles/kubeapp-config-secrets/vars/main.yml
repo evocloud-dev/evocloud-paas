@@ -1,0 +1,16 @@
+---
+cloud_user: ""
+
+kube_cluster_name: ""
+
+kubeapp_name: 'secrets-configmaps'
+
+kubeapp_dir: '/home/{{ cloud_user }}/kubeapps/{{ kube_cluster_name }}'
+
+kubeconfig: '/home/{{ cloud_user }}/kubeconfig/kubeconfig-{{ kube_cluster_name }}.yaml'
+
+ca_cert_path: "/etc/pki/ca-trust/source/anchors/ca.crt"
+ca_objects:
+  - { kind: Secret,    name: evocloud-ca, namespace: harbor }
+  - { kind: ConfigMap, name: evoidp-ca,   namespace: monitoring }
+  - { kind: ConfigMap, name: evoidp-ca,   namespace: kube-system }

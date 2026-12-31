@@ -14,3 +14,6 @@ dnsmasq_configuration_changes:
     line: 'resolv-file=/etc/resolv.dmasq'
     state: present
 
+ipa_dns_servers:
+  - "{{ idam_server_ip }}"
+  - "{{ idam_replica_ip }}"
