@@ -6,7 +6,7 @@ inputs = {
   # Miscellaneous Variables
   ###########################################################################
   DOMAIN_TLD      = "evocloud.dev"
-  AZ_METADATA_NS = "169.254.169.254" #Changes depending on zone
+  AZ_METADATA_NS  = "168.63.129.16" #Changes depending on zone
   CLOUD_PLATFORM  = "azure"
 
   ###########################################################################

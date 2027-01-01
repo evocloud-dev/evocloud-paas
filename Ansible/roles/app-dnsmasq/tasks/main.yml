@@ -18,7 +18,7 @@
   retries: 3
   become: true
 
-- name: Configuring Dnsmasq to use althernative resolv.conf...
+- name: Configuring Dnsmasq to use alternative resolv.conf...
   ansible.builtin.lineinfile:
     path: "/etc/dnsmasq.conf"
     regexp: "{{ item.regexp }}"

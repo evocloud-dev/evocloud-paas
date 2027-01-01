@@ -214,6 +214,7 @@ resource "azurerm_linux_virtual_machine" "controlplane" {
   os_disk {
     caching              = "ReadWrite"
     storage_account_type = "Premium_LRS"
+    disk_size_gb         = 128
   }
 }
 
@@ -263,6 +264,7 @@ resource "azurerm_linux_virtual_machine" "worker" {
   os_disk {
     caching              = "ReadWrite"
     storage_account_type = "Premium_LRS"
+    disk_size_gb         = 128
   }
 }
 
@@ -358,10 +360,10 @@ data "talos_machine_configuration" "talos_controlplane" {
           extraConfig = {
             serializeImagePulls = false
             maxParallelImagePulls = 5
-            featureGates = {
-              UserNamespacesSupport = true
-              UserNamespacesPodSecurityStandards = true
-            }
+            #featureGates = {
+            #  UserNamespacesSupport = true
+            #  UserNamespacesPodSecurityStandards = true
+            #}
           }
         }
         features = {
@@ -428,9 +430,9 @@ data "talos_machine_configuration" "talos_controlplane" {
               memory = "2Gi"
             }
           }
-          extraArgs = {
-            feature-gates = "UserNamespacesSupport=true,UserNamespacesPodSecurityStandards=true"
-          }
+          #extraArgs = {
+          #  feature-gates = "UserNamespacesSupport=true,UserNamespacesPodSecurityStandards=true"
+          #}
           certSANs = concat(
             ["127.0.0.1", "localhost"],
             [azurerm_public_ip.lb_pip.ip_address]
@@ -815,333 +817,6 @@ data "talos_machine_configuration" "talos_controlplane" {
                         - op: add
                           path: /spec/template/spec/containers/0/args/-
                           value: --requeue-dependency=15s
-              ---
-              ############################################
-              #DEPLOYING ROOK STORAGE SOLUTION
-              ############################################
-              apiVersion: v1
-              kind: Namespace
-              metadata:
-                name: rook-ceph
-                labels:
-                  pod-security.kubernetes.io/enforce: privileged #Talos default PodSecurity configuration prevents execution of priviledged pods. Adding a label to the namespace will allow ceph to start
-              ---
-              #Dedicated service account for flux in rook-ceph namespace
-              apiVersion: rbac.authorization.k8s.io/v1
-              kind: ClusterRoleBinding
-              metadata:
-                name: flux-rook-ceph
-              roleRef:
-                apiGroup: rbac.authorization.k8s.io
-                kind: ClusterRole
-                name: cluster-admin
-              subjects:
-              - kind: ServiceAccount
-                name: flux-rook-ceph-sa
-                namespace: rook-ceph
-              ---
-              apiVersion: v1
-              kind: ServiceAccount
-              metadata:
-                name: flux-rook-ceph-sa
-                namespace: rook-ceph
-              ---
-              apiVersion: source.toolkit.fluxcd.io/v1
-              kind: HelmRepository
-              metadata:
-                name: rook-release
-                namespace: rook-ceph
-              spec:
-                interval: 24h
-                url: https://charts.rook.io/release
-              ---
-              apiVersion: helm.toolkit.fluxcd.io/v2
-              kind: HelmRelease
-              metadata:
-                name: rook-ceph-operator
-                namespace: rook-ceph
-              spec:
-                chart:
-                  spec:
-                    chart: rook-ceph
-                    sourceRef:
-                      kind: HelmRepository
-                      name: rook-release
-                    version: "v1.19.*"
-                serviceAccountName: flux-rook-ceph-sa
-                interval: 30m0s
-                install:
-                  remediation:
-                    retries: 3
-                upgrade:
-                  remediation:
-                    retries: 3
-                driftDetection:
-                  mode: enabled
-                values:
-                  enableDiscoveryDaemon: true
-                  discoveryDaemonInterval: 15m
-                  monitoring:
-                    enabled: true
-                  resources:
-                    requests:
-                      cpu: 25m
-                      memory: 250Mi
-                    limits:
-                      cpu: 25m
-                      memory: 250Mi
-              ---
-              apiVersion: helm.toolkit.fluxcd.io/v2
-              kind: HelmRelease
-              metadata:
-                name: rook-ceph-cluster
-                namespace: rook-ceph
-              spec:
-                dependsOn:
-                  - name: rook-ceph-operator
-                chart:
-                  spec:
-                    chart: rook-ceph-cluster
-                    sourceRef:
-                      kind: HelmRepository
-                      name: rook-release
-                    version: "v1.19.*"
-                serviceAccountName: flux-rook-ceph-sa
-                interval: 35m0s
-                install:
-                  remediation:
-                    retries: 3
-                upgrade:
-                  remediation:
-                    retries: 3
-                driftDetection:
-                  mode: enabled
-                values:
-                  toolbox:
-                    enabled: true
-                  mgr:
-                    modules:
-                      - name: rook
-                        enabled: true
-                  monitoring:
-                    enabled: true
-                    createPrometheusRules: true
-
-              ---
-              ############################################
-              #HEADLAMP DEPLOYMENT
-              ############################################
-              #Dedicated service account for headlamp
-              apiVersion: rbac.authorization.k8s.io/v1
-              kind: ClusterRoleBinding
-              metadata:
-                name: flux-headlamp
-              roleRef:
-                apiGroup: rbac.authorization.k8s.io
-                kind: ClusterRole
-                name: cluster-admin
-              subjects:
-              - kind: ServiceAccount
-                name: flux-headlamp-sa
-                namespace: kube-system
-              ---
-              apiVersion: v1
-              kind: ServiceAccount
-              metadata:
-                name: flux-headlamp-sa
-                namespace: kube-system
-              ---
-              apiVersion: source.toolkit.fluxcd.io/v1
-              kind: HelmRepository
-              metadata:
-                name: headlamp-release
-                namespace: kube-system
-              spec:
-                interval: 24h
-                url: https://kubernetes-sigs.github.io/headlamp
-              ---
-              apiVersion: helm.toolkit.fluxcd.io/v2
-              kind: HelmRelease
-              metadata:
-                name: headlamp
-                namespace: kube-system
-              spec:
-                dependsOn:
-                  - name: rook-ceph-cluster
-                    namespace: rook-ceph
-                chart:
-                  spec:
-                    chart: headlamp
-                    sourceRef:
-                      kind: HelmRepository
-                      name: headlamp-release
-                    version: "0.41.*"
-                serviceAccountName: flux-headlamp-sa
-                interval: 30m0s
-                timeout: 25m0s
-                driftDetection:
-                  mode: enabled
-                values:
-                  serviceAccount:
-                    name: "headlamp-admin"
-                  ingress:
-                    enabled: false
-                  config:
-                    pluginsDir: /build/plugins
-                    baseURL: "/ui"
-                  initContainers:
-                    - command:
-                        - /bin/sh
-                        - -c
-                        - mkdir -p /build/plugins && cp -r /plugins/* /build/plugins/
-                      image: ghcr.io/evocloud-dev/headlamp/evo-headlamp-plugins:0.1.0 #custom-built plugin image
-                      imagePullPolicy: Always
-                      name: headlamp-plugins
-                      securityContext:
-                        runAsNonRoot: false
-                        privileged: false
-                        runAsUser: 0
-                        runAsGroup: 101
-                      volumeMounts:
-                        - mountPath: /build/plugins
-                          name: headlamp-plugins
-                  persistentVolumeClaim:
-                    enabled: true
-                    accessModes:
-                      - ReadWriteOnce
-                    size: 1Gi
-                  volumeMounts:
-                    - mountPath: /build/plugins
-                      name: headlamp-plugins
-                  volumes:
-                    - name: headlamp-plugins
-                      persistentVolumeClaim:
-                        claimName: headlamp
-              ---
-              ###################################################
-              #KUBE PROMETHEUS STACK
-              ###################################################
-              apiVersion: v1
-              kind: Namespace
-              metadata:
-                name: monitoring
-                labels:
-                  pod-security.kubernetes.io/enforce: privileged #Talos default PodSecurity configuration prevents execution of priviledged pods. Adding a label to the namespace will allow deamonsets to start
-              ---
-              #Dedicated service account for headlamp in headlamp namespace
-              apiVersion: rbac.authorization.k8s.io/v1
-              kind: ClusterRoleBinding
-              metadata:
-                name: flux-kube-promstack
-              roleRef:
-                apiGroup: rbac.authorization.k8s.io
-                kind: ClusterRole
-                name: cluster-admin
-              subjects:
-              - kind: ServiceAccount
-                name: flux-kube-promstack-sa
-                namespace: monitoring
-              ---
-              apiVersion: v1
-              kind: ServiceAccount
-              metadata:
-                name: flux-kube-promstack-sa
-                namespace: monitoring
-              ---
-              apiVersion: source.toolkit.fluxcd.io/v1
-              kind: HelmRepository
-              metadata:
-                name: kube-promstack-release
-                namespace: monitoring
-              spec:
-                interval: 24h
-                type: oci
-                url: oci://ghcr.io/prometheus-community/charts
-              ---
-              apiVersion: helm.toolkit.fluxcd.io/v2
-              kind: HelmRelease
-              metadata:
-                name: kube-promstack-stack
-                namespace: monitoring
-              spec:
-                chart:
-                  spec:
-                    chart: kube-prometheus-stack
-                    sourceRef:
-                      kind: HelmRepository
-                      name: kube-promstack-release
-                    version: "82.*"
-                interval: 30m0s
-                timeout: 25m0s
-                serviceAccountName: flux-kube-promstack-sa
-                install:
-                  remediation:
-                    retries: 3
-                upgrade:
-                  remediation:
-                    retries: 2
-                driftDetection:
-                  mode: enabled
-                values:
-                  prometheus:
-                    prometheusSpec:
-                      resources:
-                        requests:
-                          cpu: 500m
-                          memory: 2Gi
-                        limits:
-                          cpu: 2
-                          memory: 4Gi
-                  alertmanager:
-                    alertmanagerSpec:
-                      resources:
-                        requests:
-                          cpu: 25m
-                          memory: 64Mi
-                        limits:
-                          cpu: 200m
-                          memory: 128Mi
-                  grafana:
-                    adminPassword: prom-operator
-                    resources:
-                      requests:
-                        cpu: 296m
-                        memory: 273M
-                      limits:
-                        cpu: 296m
-                        memory: 273M
-                  prometheus-node-exporter:
-                    enabled: true
-                    resources:
-                      requests:
-                        cpu: 25m
-                        memory: 250Mi
-                      limits:
-                        cpu: 25m
-                        memory: 250Mi
-                    operatingSystems:
-                      linux:
-                        enabled: true
-                      aix:
-                        enabled: false
-                      darwin:
-                        enabled: false
-                  kube-state-metrics:
-                    resources:
-                      requests:
-                        cpu: 35m
-                        memory: 250Mi
-                      limits:
-                        cpu: 35m
-                        memory: 250Mi
-                  prometheusOperator:
-                    resources:
-                      requests:
-                        cpu: 1554m
-                        memory: 250Mi
-                      limits:
-                        cpu: 1554m
-                        memory: 250Mi
               ---
               ###################################################
               #OpenCost Billing
@@ -1811,7 +1486,7 @@ resource "terraform_data" "cluster_post_configuration" {
       --user ${var.CLOUD_USER} --private-key ${var.PRIVATE_KEY_PAIR} \
       --vault-password-file /home/${var.CLOUD_USER}/EVOCLOUD/Ansible/secret-vault/ansible-vault-pass.txt \
       --ssh-common-args '-o 'StrictHostKeyChecking=no' -o 'ControlMaster=auto' -o 'ControlPersist=120s'' \
-      --extra-vars 'ansible_secret=/home/${var.CLOUD_USER}/EVOCLOUD/Ansible/secret-vault/secret-store.yml cloud_user=${var.CLOUD_USER} idam_server_ip=${var.idam_server_ip} idam_short_hostname=${var.IDAM_SHORT_HOSTNAME} domain_tld=${var.DOMAIN_TLD} kube_cluster_name=${var.cluster_name} gtw_lb_ip=${azurerm_public_ip.lb_pip.ip_address}'
+      --extra-vars 'ansible_secret=/home/${var.CLOUD_USER}/EVOCLOUD/Ansible/secret-vault/secret-store.yml cloud_user=${var.CLOUD_USER} idam_server_ip=${var.idam_server_ip} idam_short_hostname=${var.IDAM_SHORT_HOSTNAME} domain_tld=${var.DOMAIN_TLD} kube_cluster_name=${var.cluster_name} gtw_lb_ip=${azurerm_public_ip.lb_pip.ip_address} kc_app_realm=${var.KEYCLOAK_REALM} kc_hostname=${var.KEYCLOAK_SHORT_HOSTNAME} '
     EOF
     #Ansible logs
     environment = {

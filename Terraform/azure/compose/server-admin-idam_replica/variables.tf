@@ -13,6 +13,11 @@ variable "AZ_CLIENT_SECRET" {
   type        = string
 }
 
+variable "AZ_METADATA_NS" {
+  description = "AZ Metadata IP"
+  type        = string
+}
+
 variable "AZ_TENANT_ID" {
   description = "AZ Tenant ID"
   type        = string
