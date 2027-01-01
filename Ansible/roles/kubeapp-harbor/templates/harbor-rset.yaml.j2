@@ -32,6 +32,8 @@ spec:
       kind: Namespace
       metadata:
         name: harbor
+        labels:
+          goldilocks.fairwinds.com/enabled: "true"
 
     #Create OCI Repository
     - apiVersion: source.toolkit.fluxcd.io/v1
@@ -79,7 +81,7 @@ spec:
         values:
           logLevel: error
           externalURL: https://harbor.{{ domain_tld }}
-          caBundleSecretName: evocloud-ca
+          caBundleSecretName: evocloud-bundle-cert
           expose:
             type: route # Type route enables Gateway API
             route:

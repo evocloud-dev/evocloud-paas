@@ -73,7 +73,7 @@ spec:
                 root_url: https://grafana.{{ domain_tld }}
             extraConfigmapMounts:
               - name: evoidp-ca
-                configMap: evoidp-ca
+                configMap: evocloud-bundle-cert
                 mountPath: /etc/grafana/ca
                 readOnly: true
           nodeExporter:
