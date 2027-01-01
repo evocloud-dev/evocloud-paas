@@ -69,10 +69,22 @@ spec:
           mode: enabled
         #https://github.com/cert-manager/trust-manager/blob/main/deploy/charts/trust-manager/values.yaml
         values:
-          crds:
-            enabled: true
+          app:
+            trust:
+              #The namespace used as the trust source.
+              namespace: cert-manager
 
-# Create a default cluster scoped bundle certificate
+          secretTargets:
+            # If set to true, enable writing trust bundles to Kubernetes Secrets as a target.
+            enabled: true
+            #If set to true, grant read/write permission to all secrets across the cluster
+            authorizedSecretsAll: false
+            # A list of secret names which trust-manager will be permitted to write (patch and delete) within the configured scope
+            authorizedSecrets:
+              - evocloud-bundle-cert
+
+
+# Distribute the EvoCloud private Root CA.
 ---
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
@@ -100,31 +112,53 @@ spec:
       name: cert-manager-trust-manager
       namespace: cert-manager
       ready: true
+    - apiVersion: v1
+      kind: Secret
+      name: evocloud-ca-bundle
+      namespace: cert-manager
   resources:
-    # Cluster scoped resource
+    # Cluster scoped resource to Distribute the EvoCloud private Root CA.
     - apiVersion: trust.cert-manager.io/v1alpha1
       kind: Bundle
       metadata:
         name: evocloud-bundle-cert
+        labels:
+          app.kubernetes.io/name: evocloud-bundle-cert
+          app.kubernetes.io/component: trust-bundle-certificate
+          app.kubernetes.io/part-of: evocloud-pki
       spec:
         sources:
           # Include a bundle of publicly trusted certificates which can be
           # used to validate most TLS certificates on the internet, such as
           # those issued by Let's Encrypt, Google, Amazon and others.
-          # NB: Unless you pin the package providing these CAs, the default can change!
           - useDefaultCAs: false
           #A secret resource containing the needed CA certificate in the cert-manager namespace
           - secret:
               name: evocloud-ca-bundle
               key: "ca.crt"
+
         target:
-          configMap:
-            key: "evocloud-bundle-cert.pem"
+          #Outputs Secret target for general workloads.
+          secret:
+            key: "ca.crt"
             metadata:
               labels:
+                app.kubernetes.io/name: evocloud-bundle-cert
                 app.kubernetes.io/component: trust-bundle-certificate
+                app.kubernetes.io/part-of: evocloud-pki
+
+          #Outputs ConfigMap target for general workloads.
+          configMap:
+            key: "ca.crt"
+            metadata:
+              labels:
+                app.kubernetes.io/name: evocloud-bundle-cert
+                app.kubernetes.io/component: trust-bundle-certificate
+                app.kubernetes.io/part-of: evocloud-pki
+
           additionalFormats:
-            jks:
-              key: "bundle.jks"
             pkcs12:
               key: "bundle.p12"
+
+          #Distribute to all existing and future namespaces.
+          namespaceSelector: {}

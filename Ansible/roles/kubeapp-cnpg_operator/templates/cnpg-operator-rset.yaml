@@ -23,10 +23,21 @@ spec:
       name: flux
       namespace: flux-system
       ready: true
+    #DependsOn cert-manager
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager
+      ready: true
+    #DependsOn External Secrets Operator
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: external-secrets
+      namespace: kube-system
+      ready: true
     #Requirement for storageclass
-    #Requirement for cert-manager
-    #Requirement for external-secrets
     #Requirement for promstack
+
   resources:
     ###############################################################################
     # Prerequesites
@@ -57,7 +68,7 @@ spec:
           mediaType: "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
           operation: copy
         ref:
-          semver: "0.29.*"
+          semver: "0.30.*"
         verify:
           provider: cosign
           matchOIDCIdentity:
@@ -92,6 +103,10 @@ spec:
           crds:
             create: true
           replicaCount: 2
+          podDisruptionBudget:
+            enabled: true
+            minAvailable: 1
+            unhealthyPodEvictionPolicy: AlwaysAllow
           monitoring:
             podMonitorEnabled: true
 

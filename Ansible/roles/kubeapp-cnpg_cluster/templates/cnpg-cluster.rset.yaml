@@ -18,15 +18,41 @@ metadata:
     fluxcd.controlplane.io/reconcileTimeout: "20m"
 spec:
   dependsOn:
+    #DependsOn Flux Instance
     - apiVersion: fluxcd.controlplane.io/v1
       kind: FluxInstance
       name: flux
       namespace: flux-system
       ready: true
+    #DependsOn cert-manager
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cert-manager
+      namespace: cert-manager
+      ready: true
     #Requirement for storageclass
-    #Requirement for cert-manager
-    #Requirement for external-secrets
-    #Requirement for promstack
+    #DependsOn External Secrets Operator
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: external-secrets
+      namespace: kube-system
+      ready: true
+    #DependsOn Promstack
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cloudnative-pg-operator
+      namespace: cnpg-system
+      ready: true
+    #DependsOn CNPG Barman Plugin
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: cloudnative-pg-plugin-barman
+      namespace: cnpg-system
+      ready: true
+    #DependsOn CNPG Image Catalog
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: ClusterImageCatalog
+      name: postgresql-minimal-trixie-extensions
   resources:
     ###############################################################################
     # Prerequesites
@@ -36,10 +62,153 @@ spec:
       kind: Namespace
       metadata:
         name: cnpg-cluster
+        annotations:
+          #Deleting the Namespace could remove the PostgreSQL Cluster and its namespaced resources.
+          #fluxcd.controlplane.io/prune: disabled
         labels:
           pod-security.kubernetes.io/enforce: restricted
           pod-security.kubernetes.io/audit: restricted
           pod-security.kubernetes.io/warn: restricted
+    ##############################################################################
+    # Required Secrets
+    ##############################################################################
+    #Update this to use Hashicorp Vault
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: evodb-owner-creds
+        namespace: cnpg-cluster
+        annotations:
+          #fluxcd.controlplane.io/prune: disabled
+      spec:
+        refreshPolicy: CreatedOnce
+        target:
+          name: evodb-owner-creds
+          creationPolicy: Orphan
+          deletionPolicy: Retain
+          immutable: true
+          template:
+            type: kubernetes.io/basic-auth
+            engineVersion: v2
+            metadata:
+              labels:
+                cnpg.io/reload: 'true'
+            data:
+              username: evodb-user
+              password: '{{ .password }}'
+        dataFrom:
+          - sourceRef:
+              generatorRef:
+                apiVersion: generators.external-secrets.io/v1alpha1
+                kind: ClusterGenerator
+                name: cnpg-password-generator
+
+    #Update this to use Hashicorp Vault
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: evodb-app-creds
+        namespace: cnpg-cluster
+        annotations:
+          #fluxcd.controlplane.io/prune: disabled
+      spec:
+        refreshPolicy: CreatedOnce
+        target:
+          name: evodb-app-creds
+          creationPolicy: Orphan
+          deletionPolicy: Retain
+          immutable: true
+          template:
+            type: kubernetes.io/basic-auth
+            engineVersion: v2
+            metadata:
+              labels:
+                cnpg.io/reload: 'true'
+            data:
+              username: evodb-app
+              password: '{{ .password }}'
+        dataFrom:
+          - sourceRef:
+              generatorRef:
+                apiVersion: generators.external-secrets.io/v1alpha1
+                kind: ClusterGenerator
+                name: cnpg-password-generator
+
+    #Update this to use Hashicorp Vault
+    - apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: evodb-reader-creds
+        namespace: cnpg-cluster
+        annotations:
+          #fluxcd.controlplane.io/prune: disabled
+      spec:
+        refreshPolicy: CreatedOnce
+        target:
+          name: evodb-reader-creds
+          creationPolicy: Orphan
+          deletionPolicy: Retain
+          immutable: true
+          template:
+            type: kubernetes.io/basic-auth
+            engineVersion: v2
+            metadata:
+              labels:
+                cnpg.io/reload: 'true'
+            data:
+              username: evodb-reader
+              password: '{{ .password }}'
+        dataFrom:
+          - sourceRef:
+              generatorRef:
+                apiVersion: generators.external-secrets.io/v1alpha1
+                kind: ClusterGenerator
+                name: cnpg-password-generator
+
+    #Update this to use Hashicorp Vault
+    - apiVersion: v1
+      kind: Secret
+      metadata:
+        name: cnpg-cluster-backup-creds
+        namespace: cnpg-cluster
+      type: Opaque
+      stringData:
+        ACCESS_KEY_ID: "YOUR_ACCESS_KEY_ID"
+        ACCESS_SECRET_KEY: "YOUR_ACCESS_SECRET_KEY"
+
+    ##############################################################################
+    # BARMAN CLOUD OBJECT STORE
+    ##############################################################################
+    - apiVersion: barmancloud.cnpg.io/v1
+      kind: ObjectStore
+      metadata:
+        name: cnpg-cluster
+        namespace: cnpg-cluster
+        annotations:
+          #fluxcd.controlplane.io/prune: disabled
+      spec:
+        retentionPolicy: "30d"
+        configuration:
+          destinationPath: "s3://evocloud-cnpg-backups/cnpg-cluster/evotest-db/"
+          #S3-compatible storage needs endpointURL
+          endpointURL: "https://hel1.your-objectstorage.com"
+          s3Credentials:
+            accessKeyId:
+              name: cnpg-cluster-backup-creds
+              key: ACCESS_KEY_ID
+            secretAccessKey:
+              name: cnpg-cluster-backup-creds
+              key: ACCESS_SECRET_KEY
+          wal:
+            compression: zstd
+            maxParallel: 4
+          data:
+            compression: zstd
+            jobs: 2
+        instanceSidecarConfiguration:
+          env:
+            - name: AWS_DEFAULT_REGION
+              value: hel1
 
     ##############################################################################
     # CNPG Cluster Definition
@@ -49,39 +218,78 @@ spec:
       kind: Cluster
       metadata:
         name: cnpg-cluster
+        namespace: cnpg-cluster
+        annotations:
+          #fluxcd.controlplane.io/prune: disabled
       spec:
         instances: 3
         # Instance pods + Jobs: instance manager and barman sidecar use the apiserver
         primaryUpdateStrategy: unsupervised
         primaryUpdateMethod: switchover
         enablePDB: true
-        #affinity:
-        #  podAntiAffinityType: preferred
-        #  nodeSelector:
-        #    storage.openebs.io/hostpath: "true"
+        affinity:
+          enablePodAntiAffinity: true
+          podAntiAffinityType: required
+          topologyKey: kubernetes.io/hostname
         imageCatalogRef:
           apiGroup: postgresql.cnpg.io
           kind: ClusterImageCatalog
           major: 18
           name: postgresql-minimal-trixie-extensions
         storage:
-          size: 20Gi
+          size: 200Gi
+          storageClass: "ceph-block"
         # `kubectl cnpg psql` uses the local socket (peer auth)
         enableSuperuserAccess: false
         certificates:
+          #When new poolers are added, do not forget to add them in the serverAltDNSNames
           serverAltDNSNames:
-            - pg18-pooler-rw
-            - pg18-pooler-rw.cloudnative-pg
-            - pg18-pooler-rw.cloudnative-pg.svc
-            - pg18-pooler-rw.cloudnative-pg.svc.cluster.local
-            - pg18-pooler-session-rw
-            - pg18-pooler-session-rw.cloudnative-pg
-            - pg18-pooler-session-rw.cloudnative-pg.svc
-            - pg18-pooler-session-rw.cloudnative-pg.svc.cluster.local
+            # Transaction RW
+            - cnpg-pooler-rw
+            - cnpg-pooler-rw.cnpg-cluster
+            - cnpg-pooler-rw.cnpg-cluster.svc
+            - cnpg-pooler-rw.cnpg-cluster.svc.cluster.local
+
+            # Session RW
+            - cnpg-pooler-session-rw
+            - cnpg-pooler-session-rw.cnpg-cluster
+            - cnpg-pooler-session-rw.cnpg-cluster.svc
+            - cnpg-pooler-session-rw.cnpg-cluster.svc.cluster.local
+
+            # Transaction RO
+            - cnpg-pooler-ro
+            - cnpg-pooler-ro.cnpg-cluster
+            - cnpg-pooler-ro.cnpg-cluster.svc
+            - cnpg-pooler-ro.cnpg-cluster.svc.cluster.local
+
         # Resolved to pod IPs for the $${podselector:NAME} pg_hba addresses
         # Split by pooler name so neither set can use the other's rules.
         podSelectorRefs:
-          - name: poolers
+          - name: rw-poolers
+            selector:
+              matchLabels:
+                cnpg.io/cluster: cnpg-cluster
+                cnpg.io/podRole: pooler
+                cnpg.io/poolerName: cnpg-pooler-rw
+              matchExpressions:
+                - key: cnpg.io/poolerName
+                  operator: In
+                  values:
+                    - cnpg-pooler-rw
+
+          - name: session-poolers
+            selector:
+              matchLabels:
+                cnpg.io/cluster: cnpg-cluster
+                cnpg.io/podRole: pooler
+                cnpg.io/poolerName: cnpg-pooler-session-rw
+              matchExpressions:
+                - key: cnpg.io/poolerName
+                  operator: In
+                  values:
+                    - cnpg-pooler-session-rw
+
+          - name: ro-poolers
             selector:
               matchLabels:
                 cnpg.io/cluster: cnpg-cluster
@@ -90,19 +298,19 @@ spec:
                 - key: cnpg.io/poolerName
                   operator: In
                   values:
-                    - pg18-pooler-rw
-                    - pg18-pooler-session-rw
-          - name: mtls-poolers
-            selector:
-              matchLabels:
-                cnpg.io/cluster: cnpg-cluster
-                cnpg.io/podRole: pooler
-              matchExpressions:
-                - key: cnpg.io/poolerName
-                  operator: In
-                  values:
-                    - pg18-pooler-mtls-rw
-                    - pg18-pooler-mtls-session-rw
+                    - cnpg-pooler-ro
+
+          #- name: mtls-poolers
+          #  selector:
+          #    matchLabels:
+          #      cnpg.io/cluster: cnpg-cluster
+          #      cnpg.io/podRole: pooler
+          #    matchExpressions:
+          #      - key: cnpg.io/poolerName
+          #        operator: In
+          #        values:
+          #          - cnpg-pooler-mtls-rw
+          #          - cnpg-pooler-mtls-session-rw
         postgresql:
           # Only pooler pods, only TLS, each role only to the database named after it:
           # - mTLS poolers: cert as pgbouncer_mtls (auth_query in `postgres`), acting
@@ -110,19 +318,27 @@ spec:
           # - password poolers: SCRAM plus the pooler's client cert (verify-ca: its
           #   CN is the auth user, not the role).
           pg_hba:
-            - hostssl postgres pgbouncer_mtls $${podselector:mtls-poolers} cert
-            - hostssl sameuser +cert_apps $${podselector:mtls-poolers} cert map=mtls
-            - hostssl sameuser all $${podselector:poolers} scram-sha-256 clientcert=verify-ca
-            # Read-only roles on another app's database (resource-bundle cnpg.readers).
-            - hostssl blocky blocky-grafana $${podselector:mtls-poolers} cert map=mtls
-            - hostssl blocky blocky-ui $${podselector:mtls-poolers} cert map=mtls
+            #Transaction RW Pooler
+            - hostssl evotest-db evodb-app ${podselector:rw-poolers} scram-sha-256 clientcert=verify-ca
+            #Session RW Pooler
+            - hostssl evotest-db evodb-app ${podselector:session-poolers} scram-sha-256 clientcert=verify-ca
+            - hostssl evotest-db evodb-user ${podselector:session-poolers} scram-sha-256 clientcert=verify-ca
+            # Transaction RO Pooler
+            - hostssl evotest-db evodb-reader ${podselector:ro-poolers} scram-sha-256 clientcert=verify-ca
+            #- hostssl postgres pgbouncer_mtls $${podselector:mtls-poolers} cert
+            #- hostssl sameuser +cert_apps $${podselector:mtls-poolers} cert map=mtls
+            #- hostssl sameuser all $${podselector:poolers} scram-sha-256 clientcert=verify-ca
+            ## Read-only roles on another app's database (resource-bundle cnpg.readers).
+            #- hostssl blocky blocky-grafana $${podselector:mtls-poolers} cert map=mtls
+            #- hostssl blocky blocky-ui $${podselector:mtls-poolers} cert map=mtls
+            # Reject everything else
             - host all all all reject
-          pg_ident:
-            - mtls pgbouncer_mtls +cert_apps
+          #pg_ident:
+          #  - mtls pgbouncer_mtls +cert_apps
           synchronous:
             method: any
             number: 1
-            dataDurability: preferred
+            dataDurability: required
             failoverQuorum: true
           shared_preload_libraries:
             - vchord.so
@@ -131,23 +347,24 @@ spec:
             - name: vchord
             - name: postgis
           parameters:
-            shared_buffers: 1GB
-            work_mem: 16MB
+            shared_buffers: 2GB
+            work_mem: 4MB
             maintenance_work_mem: 256MB
-            effective_cache_size: 3GB
-            wal_buffers: 32MB
+            effective_cache_size: 5GB
+            #wal_buffers: 32MB
             checkpoint_timeout: 10min
             max_wal_size: 8GB
             min_wal_size: 2GB
-            max_slot_wal_keep_size: 20GB
+            max_slot_wal_keep_size: 16GB
             checkpoint_completion_target: "0.9"
-            wal_keep_size: 8GB
+            wal_keep_size: 1GB
+            archive_timeout: 300s
             wal_sender_timeout: 60s
             wal_receiver_timeout: 60s
-            max_connections: "400"
+            max_connections: "150"
             log_min_duration_statement: "500"
             log_checkpoints: "on"
-            log_autovacuum_min_duration: "250"
+            log_autovacuum_min_duration: 1s
             log_temp_files: 128MB
             log_lock_waits: "on"
             log_connections: "on"
@@ -155,6 +372,9 @@ spec:
             autovacuum_vacuum_cost_limit: "2000"
             autovacuum_max_workers: "4"
             autovacuum_naptime: 20s
+            password_encryption: scram-sha-256
+            idle_in_transaction_session_timeout: 5min
+
         plugins:
           - name: barman-cloud.cloudnative-pg.io
             enabled: true
@@ -163,32 +383,84 @@ spec:
               barmanObjectName: cnpg-cluster
               serverName: cnpg-cluster
 
+        walStorage:
+          storageClass: "ceph-block"
+          size: 64Gi
+
+        resources:
+          requests:
+            cpu: "2"
+            memory: 4Gi
+          limits:
+            memory: 4Gi
+
+        bootstrap:
+          initdb:
+            database: evotest-db
+            owner: evodb-user
+            secret:
+              #generated by external-secrets
+              name: evodb-owner-creds
+
+        managed:
+          roles:
+            - name: evodb-app
+              ensure: present
+              login: true
+              superuser: false
+              createdb: false
+              createrole: false
+              replication: false
+              passwordSecret:
+                #generated by external-secrets
+                name: evodb-app-creds
+
+            - name: evodb-reader
+              ensure: present
+              login: true
+              superuser: false
+              createdb: false
+              createrole: false
+              replication: false
+              passwordSecret:
+                #generated by external-secrets
+                name: evodb-reader-creds
+
+
     ##############################################################################
     # CNPG Connection Poolers
     ##############################################################################
-    #Connection Poolers
+    #Transaction RW pooler
+    #Each pooler needs a PodDisruptionBudget
     - apiVersion: postgresql.cnpg.io/v1
       kind: Pooler
       metadata:
         name: cnpg-pooler-rw
+        namespace: cnpg-cluster
       spec:
+        #Cluster binding is immutable after creation.
+        #If we ever need to point to a different cluster create a new pooler
         cluster:
           name: cnpg-cluster
         instances: 2
         template:
           # One pod per node so a single drain never takes the whole pooler down
           spec:
-            containers: [ ]
-            topologySpreadConstraints:
-              - maxSkew: 1
-                topologyKey: kubernetes.io/hostname
-                whenUnsatisfiable: DoNotSchedule
-                nodeTaintsPolicy: Honor
-                labelSelector:
-                  matchLabels:
-                    cnpg.io/poolerName: cnpg-pooler-rw #???Come here and make it match
-                matchLabelKeys:
-                  - pod-template-hash
+            containers:
+              - name: pgbouncer
+                resources:
+                  requests:
+                    cpu: 100m
+                    memory: 128Mi
+                  limits:
+                    memory: 512Mi
+            affinity:
+              podAntiAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  - topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        cnpg.io/poolerName: cnpg-pooler-rw
         type: rw
         pgbouncer:
           imageCatalogRef:
@@ -198,30 +470,48 @@ spec:
             key: pgbouncer
           poolMode: transaction
           parameters:
-            default_pool_size: "30"
-            min_pool_size: "5"
-            reserve_pool_size: "10"
+            default_pool_size: "16"
+            min_pool_size: "0"
+            reserve_pool_size: "4"
             reserve_pool_timeout: "5"
-            max_client_conn: "1000"
+            max_client_conn: "400"
             listen_backlog: "1024"
-            query_wait_timeout: "120"
+            query_wait_timeout: "30"
             idle_transaction_timeout: "60"
+            client_login_timeout: "15"
+            server_connect_timeout: "10"
+            server_login_retry: "5"
+            server_lifetime: "3600"
             server_idle_timeout: "180"
             max_prepared_statements: "200"
             # Clients must use TLS; pooler -> Postgres verifies pg18-rw's cert and name.
             client_tls_sslmode: require
             server_tls_sslmode: verify-full
-            server_tls_protocols: tlsv1.3
+            #server_tls_protocols: tlsv1.3
+            max_db_connections: "20"
           # TLS + SCRAM only, each role to its own database.
           pg_hba:
-            - hostssl sameuser all all scram-sha-256
+            - hostssl evotest-db evodb-app all scram-sha-256
             - host all all all reject
 
-    ## Session-mode pooler for apps that need session semantics (immich, dawarich, pocket-id).
+    - apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: pdb-cnpg-pooler-rw
+        namespace: cnpg-cluster
+      spec:
+        minAvailable: 1
+        selector:
+          matchLabels:
+            cnpg.io/poolerName: cnpg-pooler-rw
+
+    #Session RW pooler
+    #Each pooler needs a PodDisruptionBudget
     - apiVersion: postgresql.cnpg.io/v1
       kind: Pooler
       metadata:
         name: cnpg-pooler-session-rw
+        namespace: cnpg-cluster
       spec:
         cluster:
           name: cnpg-cluster
@@ -229,17 +519,21 @@ spec:
         template:
           # One pod per node so a single drain never takes the whole pooler down
           spec:
-            containers: [ ]
-            topologySpreadConstraints:
-              - maxSkew: 1
-                topologyKey: kubernetes.io/hostname
-                whenUnsatisfiable: DoNotSchedule
-                nodeTaintsPolicy: Honor
-                labelSelector:
-                  matchLabels:
-                    cnpg.io/poolerName: cnpg-pooler-session-rw #???Come here and make it match
-                matchLabelKeys:
-                  - pod-template-hash
+            containers:
+              - name: pgbouncer
+                resources:
+                  requests:
+                    cpu: 100m
+                    memory: 128Mi
+                  limits:
+                    memory: 512Mi
+            affinity:
+              podAntiAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  - topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        cnpg.io/poolerName: cnpg-pooler-session-rw
         type: rw
         pgbouncer:
           imageCatalogRef:
@@ -249,20 +543,129 @@ spec:
             key: pgbouncer
           poolMode: session
           parameters:
-            default_pool_size: "25"
-            min_pool_size: "2"
-            reserve_pool_size: "5"
+            default_pool_size: "8"
+            min_pool_size: "0"
+            reserve_pool_size: "2"
             reserve_pool_timeout: "5"
-            max_client_conn: "500"
+            max_client_conn: "100"
             listen_backlog: "1024"
-            query_wait_timeout: "120"
+            query_wait_timeout: "30"
+            client_login_timeout: "15"
+            server_connect_timeout: "10"
+            server_login_retry: "5"
+            server_lifetime: "3600"
             server_idle_timeout: "180"
             # Clients must use TLS; pooler -> Postgres verifies pg18-rw's cert and name.
             client_tls_sslmode: require
             server_tls_sslmode: verify-full
-            server_tls_protocols: tlsv1.3
+            #server_tls_protocols: tlsv1.3
+            max_db_connections: "10"
           # Ahead of the operator's `host all all 0.0.0.0/0 md5` fallback, which the
           # reject makes unreachable: TLS + SCRAM only, each role to its own database.
           pg_hba:
-            - hostssl sameuser all all scram-sha-256
+            - hostssl evotest-db evodb-user all scram-sha-256
+            - hostssl evotest-db evodb-app all scram-sha-256
             - host all all all reject
+
+    - apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: pdb-cnpg-pooler-session-rw
+        namespace: cnpg-cluster
+      spec:
+        minAvailable: 1
+        selector:
+          matchLabels:
+            cnpg.io/poolerName: cnpg-pooler-session-rw
+
+    #Transaction RO pooler
+    #Each pooler needs a PodDisruptionBudget
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Pooler
+      metadata:
+        name: cnpg-pooler-ro
+        namespace: cnpg-cluster
+      spec:
+        cluster:
+          name: cnpg-cluster
+        instances: 2
+        template:
+          # One pod per node so a single drain never takes the whole pooler down
+          spec:
+            containers:
+              - name: pgbouncer
+                resources:
+                  requests:
+                    cpu: 100m
+                    memory: 128Mi
+                  limits:
+                    memory: 512Mi
+            affinity:
+              podAntiAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  - topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        cnpg.io/poolerName: cnpg-pooler-ro
+        type: ro
+        pgbouncer:
+          imageCatalogRef:
+            apiGroup: postgresql.cnpg.io
+            kind: ClusterImageCatalog
+            name: postgresql-minimal-trixie-extensions
+            key: pgbouncer
+          poolMode: transaction
+          parameters:
+            default_pool_size: "16"
+            min_pool_size: "0"
+            reserve_pool_size: "4"
+            reserve_pool_timeout: "5"
+            max_client_conn: "400"
+            listen_backlog: "1024"
+            query_wait_timeout: "30"
+            idle_transaction_timeout: "60"
+            client_login_timeout: "15"
+            server_connect_timeout: "10"
+            server_login_retry: "5"
+            server_lifetime: "3600"
+            server_idle_timeout: "180"
+            max_prepared_statements: "200"
+            # Clients must use TLS; pooler -> Postgres verifies pg18-rw's cert and name.
+            client_tls_sslmode: require
+            server_tls_sslmode: verify-full
+            #server_tls_protocols: tlsv1.3
+            max_db_connections: "20"
+          # TLS + SCRAM only, each role to its own database.
+          pg_hba:
+            - hostssl evotest-db evodb-reader all scram-sha-256
+            - host all all all reject
+
+    - apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: pdb-cnpg-pooler-ro
+        namespace: cnpg-cluster
+      spec:
+        minAvailable: 1
+        selector:
+          matchLabels:
+            cnpg.io/poolerName: cnpg-pooler-ro
+
+    ##############################################################################
+    # SCHEDULED BACKUP
+    ##############################################################################
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: ScheduledBackup
+      metadata:
+        name: cnpg-daily-backup
+        namespace: cnpg-cluster
+      spec:
+        schedule: 0 0 2 * * *
+        immediate: true
+        backupOwnerReference: self
+        target: prefer-standby
+        cluster:
+          name: cnpg-cluster
+        method: plugin
+        pluginConfiguration:
+          name: barman-cloud.cloudnative-pg.io
